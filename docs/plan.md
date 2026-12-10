@@ -1,4 +1,4 @@
-# SouqLink: plan of action
+# Wasl: plan of action
 
 Tatweer Hackathon Edition 2 · Track 2: Community · Check-in 2, 10 Dec 2026
 
@@ -10,13 +10,13 @@ The brief asks us to turn visits into lasting local opportunity and to connect v
 
 ## 2. What we will build
 
-SouqLink's WhatsApp-based services give every Al Dhafra vendor comprehensive and customizable ways to stay connected with visitors long after the festival.
+Wasl's WhatsApp-based services give every Al Dhafra vendor comprehensive and customizable ways to stay connected with visitors long after the festival.
 
-**SouqLink** is a WhatsApp-first platform linking visitors to Al Dhafra vendors. Its first entry point is the **Al Dhafra Community Card**: a physical NFC card with a printed QR fallback, kept as a souvenir. Vendors get a matching stall card.
+**Wasl** is a WhatsApp-first platform linking visitors to Al Dhafra vendors. Its first entry point is the **Wasl card**: a physical NFC card with a printed QR fallback, kept as a souvenir. Vendors get a matching stall card.
 
 | Part | What it does |
 | --- | --- |
-| SouqLink WhatsApp bot | One hub number that holds each visitor's list of vendors and connects them one-to-one |
+| Wasl WhatsApp bot | One hub number that holds each visitor's list of vendors and connects them one-to-one |
 | Vendor stall card | Holds the vendor's link. A visitor taps it, WhatsApp opens with "Join (vendor)", and the bot adds that vendor to the visitor's list |
 | Visitor card | Holds a personal link. Tapping it at home shows every vendor joined, to reorder or discover more sellers |
 | Arabic voice sign-up | Vendor answers simple questions by voice note; speech-to-text and AI write a bilingual product card; vendor approves it |
@@ -32,7 +32,7 @@ SouqLink's WhatsApp-based services give every Al Dhafra vendor comprehensive and
 ## 3. How it works
 
 ```
-Visitor phone ──tap stall card──▶ WhatsApp "Join <vendor>" ──▶ SouqLink bot
+Visitor phone ──tap stall card──▶ WhatsApp "Join <vendor>" ──▶ Wasl bot
                                                               │  adds vendor to visitor's list
                                                               │  connects visitor ↔ vendor (1:1)
 Visitor phone ──tap own card────▶ WhatsApp "My vendors" ─────▶ bot replies with list, reorder links,
