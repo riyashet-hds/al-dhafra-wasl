@@ -19,6 +19,32 @@ Tatweer Hackathon Edition 2 · Track 2: Community
 
 > **Payments, VAT and deposits are simulated.** Prices, discounts, VAT and the 30% deposit are calculated for real, but the checkout page collects no card details and no money moves. The four families and their photos are illustrative (AI-generated images).
 
+## Screenshots
+
+**Home page**: what we do in one line, ordering on WhatsApp with Hadi
+![Home page](docs/screenshots/home.webp)
+
+**How it works**: one message to Hadi, families make the gifts, we pack and deliver
+![How it works](docs/screenshots/how-it-works.webp)
+
+**Guided demo** ([/demo](https://hadaya-liwa.vercel.app/demo)): the buyer's chat, the families' WhatsApp and the live dashboard side by side
+![Guided demo](docs/screenshots/demo.webp)
+
+| Order on WhatsApp with Hadi | Deposit checkout (simulated) | Family phones |
+| --- | --- | --- |
+| ![Chat with Hadi](docs/screenshots/chat.webp) | ![Deposit checkout](docs/screenshots/pay.webp) | ![Family phones](docs/screenshots/phones.webp) |
+
+**Why companies gift with us**
+![Why companies gift with us](docs/screenshots/why.webp)
+
+**Heritage page and the Amul model**
+![Heritage page](docs/screenshots/heritage.webp)
+![Inspired by Amul and India's White Revolution](docs/screenshots/amul-model.webp)
+
+**The families** and the **Arabic site**
+![The families](docs/screenshots/families.webp)
+![Arabic home page](docs/screenshots/home-ar.webp)
+
 ---
 
 ## The idea in one picture

@@ -41,7 +41,7 @@ export function SiteFooter({ lang = "en" }: { lang?: Lang }) {
           <Link href="/demo">{ar ? "عرض في دقيقة" : "1-minute demo"}</Link>
         </div>
         <p className="lx-footer-pilot">
-          {ar ? "نسخة تجريبية لهاكاثون تطوير 2026" : "Pilot for Tatweer Hackathon 2026"} · <Link href="/phones">{ar ? "هواتف المنتجين" : "Producer phones"}</Link> · <Link href="/admin">{ar ? "لوحة الجمعية" : "Cooperative dashboard"}</Link> · <Link href="/test-log">{ar ? "سجل المختبرين" : "Tester log"}</Link> · <a href="https://github.com/riyashet-hds/al-dhafra-wasl">GitHub</a>
+          {ar ? "نسخة تجريبية لهاكاثون تطوير 2026" : "Pilot for Tatweer Hackathon 2026"} · <Link href="/phones">{ar ? "هواتف المنتجين" : "Producer phones"}</Link> · <Link href="/admin">{ar ? "لوحة الجمعية" : "Cooperative dashboard"}</Link> · <Link href="/test-log">{ar ? "سجل المختبرين" : "Tester log"}</Link> · <a href="https://github.com/riyashet-hds/hadaya-liwa">GitHub</a>
         </p>
       </footer>
     </>

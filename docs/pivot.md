@@ -2,7 +2,7 @@
 
 ## What we submitted in Round 2
 
-**Wasl** (this repository, `riyashet-hds/al-dhafra-wasl`): a WhatsApp-first link between Al Dhafra festival visitors and vendors. Visitors tapped an NFC card or scanned a QR code at a stall, and the Wasl bot kept a list of vendors they could reorder from after the festival.
+**Wasl** (this repository, then named `riyashet-hds/al-dhafra-wasl`, now `riyashet-hds/hadaya-liwa`): a WhatsApp-first link between Al Dhafra festival visitors and vendors. Visitors tapped an NFC card or scanned a QR code at a stall, and the Wasl bot kept a list of vendors they could reorder from after the festival.
 
 ## Why we changed
 
