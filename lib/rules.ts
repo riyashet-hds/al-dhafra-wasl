@@ -24,6 +24,8 @@ export const TIERS: Record<TierId, { id: TierId; priceAed: number; nameEn: strin
 export const VAT_RATE = 0.05;
 export const DEPOSIT_RATE = 0.3;
 export const MIN_LEAD_DAYS = 7;
+/** Orders are taken up to a year ahead. */
+export const MAX_LEAD_DAYS = 365;
 
 export function discountPct(qty: number): number {
   if (qty >= 500) return 8;
@@ -87,6 +89,9 @@ export function checkDeliveryDate(deliverBy: string, today: string): { ok: true;
   const days = daysUntil(deliverBy, today);
   if (days < MIN_LEAD_DAYS) {
     return { ok: false, days, reason: `Delivery date is ${days} day(s) away; we need at least ${MIN_LEAD_DAYS} days.` };
+  }
+  if (days > MAX_LEAD_DAYS) {
+    return { ok: false, days, reason: `Delivery date ${deliverBy} is more than a year away; we take orders up to ${MAX_LEAD_DAYS} days ahead.` };
   }
   return { ok: true, days };
 }

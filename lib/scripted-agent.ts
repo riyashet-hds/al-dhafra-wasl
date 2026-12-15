@@ -99,7 +99,7 @@ function formatQuote(q: Record<string, any>, lang: Lang) {
       `- العربون 30%: ${money(q.depositAed)} درهم`,
       `- التسليم: ${q.city} قبل ${q.deliver_by}`,
       ``,
-      `ملاحظة: الدفع والفاتورة والعربون محاكاة في هذه التجربة، ولا يُحصّل أي مبلغ.`,
+      `بعد التأكيد نرسل لكم رابط دفع العربون.`,
       `هل تؤكدون الطلب؟ (نعم / لا)`,
     ].filter((l) => l !== null).join("\n");
   }
@@ -113,7 +113,7 @@ function formatQuote(q: Record<string, any>, lang: Lang) {
     `- 30% deposit: AED ${money(q.depositAed)}`,
     `- Delivery: ${q.city} by ${q.deliver_by}`,
     ``,
-    `Note: payment, invoice and deposit are simulated in this pilot. No money is collected.`,
+    `Once you confirm, I will send a link to pay the deposit.`,
     `Shall I confirm the order? (yes / no)`,
   ].filter((l) => l !== null).join("\n");
 }
@@ -129,8 +129,8 @@ export async function scriptedTurn(s: ScriptState, rawText: string, conversation
       if (!r.ok) { s.quoteId = undefined; return lang === "ar" ? `تعذر تأكيد الطلب: ${r.error}` : `Couldn't confirm: ${r.error}`; }
       Object.keys(s).forEach((k) => delete (s as Record<string, unknown>)[k]);
       return lang === "ar"
-        ? `تم تأكيد طلبكم. رقم المرجع: ${r.order_ref}\nأبلغنا ${r.producers_notified} من منتجي الظفرة بحصصهم. العربون (${money(r.deposit_aed)} درهم) محاكاة ولا يُحصّل.\nلطلب جديد أرسلوا: طلب جديد`
-        : `Order confirmed. Reference: ${r.order_ref}\nWe've sent ${r.producers_notified} Al Dhafra producers their shares. The deposit (AED ${money(r.deposit_aed)}) is simulated; nothing is charged.\nTo start another order, send: new order`;
+        ? `تم تأكيد طلبكم. رقم المرجع: ${r.order_ref}\nأبلغنا ${r.producers_notified} من منتجي الظفرة بحصصهم. ادفعوا العربون (${money(r.deposit_aed)} درهم) من هنا:\n${r.payment_link}\nلطلب جديد أرسلوا: طلب جديد`
+        : `Order confirmed. Reference: ${r.order_ref}\nWe've sent ${r.producers_notified} Al Dhafra producers their shares. Pay the 30% deposit (AED ${money(r.deposit_aed)}) here:\n${r.payment_link}\nTo start another order, send: new order`;
     }
     if (NO.test(text)) {
       s.quoteId = undefined;

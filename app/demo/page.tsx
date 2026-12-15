@@ -1,18 +1,20 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Bubble, SendIcon, Typing } from "../WaParts";
+import Hadi from "../Hadi";
 
 type ChatMsg = { from: "me" | "bot"; text: string; at: string };
 type PhoneMsg = { id: string; at: string; direction: "to-phone" | "from-phone"; body: string };
 type Phone = { id: string; nameEn: string; nameAr: string; phone: string; messages: PhoneMsg[] };
-type Share = { memberId: string; memberName: string; boxes: number; shareAed: number; status: string };
-type OrderView = { ref: string; company: string; city: string; deliverBy: string; pricing: { qty: number; tier: string; totalAed: number; depositAed: number; discountPct: number }; shares: Share[] };
+type Share = { memberId: string; memberName: string; boxes: number; shareAed: number; status: string; offeredBoxes: number | null; extra: boolean };
+type OrderView = { ref: string; company: string; city: string; deliverBy: string; openBoxes: number; depositPaidAt: string | null; pricing: { qty: number; tier: string; totalAed: number; depositAed: number; discountPct: number }; shares: Share[] };
 
 type Step =
   | { kind: "intro"; title: string; caption: string }
   | { kind: "buyer"; title: string; caption: string; say: string[] }
   | { kind: "wait-phones"; title: string; caption: string }
-  | { kind: "producers"; title: string; caption: string; replies: [string, "1" | "2"][] }
+  | { kind: "producers"; title: string; caption: string; replies: [string, string][] }
+  | { kind: "pay"; title: string; caption: string }
   | { kind: "outro"; title: string; caption: string };
 
 const STEPS: Step[] = [
@@ -25,15 +27,20 @@ const STEPS: Step[] = [
     caption: "Delivery must be at least 7 days away; anything sooner is refused by the rules, not by the AI.",
     say: ["28 December", "Abu Dhabi", "Tatweer Demo LLC"] },
   { kind: "buyer", title: "3. The buyer confirms the quote",
-    caption: "Every number in the quote comes from the pricing rules: AED 90 per Signature box, 5% off from 200 boxes, 5% VAT, 30% deposit. Payment is simulated in this pilot.",
+    caption: "Every number in the quote comes from the pricing rules: AED 90 per Signature box, 5% off from 200 boxes, 5% VAT, 30% deposit.",
     say: ["Yes, please confirm the order"] },
-  { kind: "wait-phones", title: "4. Producers get their share",
-    caption: "The 250 boxes are split in proportion to each member's stock, and leftover boxes go to the member who has earned least this season. Each producer gets their share on WhatsApp in Arabic and English." },
-  { kind: "producers", title: "5. Producers reply 1 or 2",
-    caption: "Three producers accept. One declines, and the order dashboard flags it so the cooperative can reassign those boxes.",
-    replies: [["m1", "1"], ["m2", "1"], ["m3", "1"], ["m4", "2"]] },
-  { kind: "outro", title: "Lasting income after the visitors leave",
-    caption: "One buyer message turned into paid work for four Al Dhafra families. Real in this pilot: the assistant, pricing and allocation rules, orders and accept/decline. Simulated: payments, VAT invoices, deposits, and WhatsApp delivery to these demo phones." },
+  { kind: "wait-phones", title: "4. The order goes out to the families",
+    caption: "Each family is offered a share by how much it has ready, on WhatsApp in Arabic and English. They reply 1 to take it all, 2 to decline, or the number of boxes they can make." },
+  { kind: "producers", title: "5. Families say what they can make",
+    caption: "Bin Hamad Farm and Bint Khalifa Sadu take their full shares. Umm Saeed can only make 80 of her 107. Al Qasr Honey has too little honey this time and declines.",
+    replies: [["m2", "1"], ["m3", "1"], ["m1", "80"], ["m4", "2"]] },
+  { kind: "producers", title: "6. Open demand fills the gap",
+    caption: "The 46 boxes nobody has taken go out to the other families as open demand. Bin Hamad pledges 30 more and Bint Khalifa 16, and the order is fully covered.",
+    replies: [["m2", "30"], ["m3", "16"]] },
+  { kind: "pay", title: "7. The buyer pays the deposit",
+    caption: "Hadi's message carries a payment link. The buyer pays the 30% deposit on the checkout page, and every family on the order is told to start making." },
+  { kind: "outro", title: "Steady work after the visitors leave",
+    caption: "One buyer message became paid work for Al Dhafra families, shared by what each can make. In this pilot the checkout is a demo (no money moves) and the families' WhatsApp is shown on these screens." },
 ];
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -66,21 +73,30 @@ export default function Demo() {
   useEffect(() => { refresh(); const t = setInterval(refresh, 3000); return () => clearInterval(t); }, [refresh]);
 
   async function buyerSays(text: string) {
-    for (let i = 1; i <= text.length; i++) { setDraft(text.slice(0, i)); await sleep(28); }
-    await sleep(250);
+    for (let i = 1; i <= text.length; i++) { setDraft(text.slice(0, i)); await sleep(14); }
+    await sleep(150);
     setDraft("");
     setChat((c) => [...c, { from: "me", text, at: new Date().toISOString() }]);
     setTyping(true);
+    const typingSince = Date.now();
     let reply = "";
-    try {
-      const r = await fetch("/api/chat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ sessionId: sid.current, message: text }) });
-      reply = (await r.json()).reply ?? "Sorry, something went wrong.";
-    } catch { reply = "Network error."; }
+    // The AI can be briefly overloaded: retry the same message before showing an error.
+    for (let attempt = 0; attempt < 3 && !reply; attempt++) {
+      if (attempt) await sleep(1500);
+      try {
+        const r = await fetch("/api/chat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ sessionId: sid.current, message: text, demo: true }) });
+        const j = await r.json().catch(() => ({}));
+        if (r.ok && j.reply && !/something went wrong on our side/i.test(j.reply)) reply = j.reply;
+      } catch { /* retry */ }
+    }
+    if (!reply) reply = "Hadi is busy right now. Press Restart to try again.";
+    // Scripted replies are instant: show the typing dots briefly so it still reads like a chat.
+    await sleep(Math.max(0, 600 - (Date.now() - typingSince)));
     setTyping(false);
     setChat((c) => [...c, { from: "bot", text: reply, at: new Date().toISOString() }]);
     const m = reply.match(/HL-\d{4}/);
     if (m) ref.current = m[0];
-    await sleep(700);
+    await sleep(400);
   }
 
   async function runStep(i: number) {
@@ -88,12 +104,22 @@ export default function Demo() {
     setRunning(true);
     try {
       if (s.kind === "buyer") for (const line of s.say) await buyerSays(line);
-      if (s.kind === "wait-phones") { for (let k = 0; k < 6 && !ref.current; k++) await sleep(1000); await refresh(); await sleep(1200); }
+      if (s.kind === "wait-phones") { for (let k = 0; k < 6 && !ref.current; k++) await sleep(500); await refresh(); await sleep(700); }
+      if (s.kind === "pay" && ref.current) {
+        await sleep(600);
+        const r = await fetch("/api/pay", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ref: ref.current, method: "card" }) });
+        const j = await r.json().catch(() => ({}));
+        setChat((c) => [...c, { from: "me", text: `💳 Paid the deposit on the checkout page`, at: new Date().toISOString() }]);
+        await sleep(700);
+        setChat((c) => [...c, { from: "bot", text: `Deposit received, thank you! Receipt ${j.receipt ?? ""}.\nThe families on ${ref.current} have been told to start making your boxes.\nوصل العربون، شكراً لكم!`, at: new Date().toISOString() }]);
+        await refresh();
+        await sleep(500);
+      }
       if (s.kind === "producers") {
         for (const [memberId, text] of s.replies) {
           await fetch("/api/phones", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ memberId, text, orderRef: ref.current || undefined }) });
           await refresh();
-          await sleep(900);
+          await sleep(500);
         }
       }
     } finally { setRunning(false); }
@@ -120,13 +146,12 @@ export default function Demo() {
   useEffect(() => {
     if (!auto || running) return;
     if (step >= STEPS.length - 1) { setAuto(false); return; }
-    const t = setTimeout(next, step === 0 ? 3500 : 2500);
+    const t = setTimeout(next, step === 0 ? 2500 : 1800);
     return () => clearTimeout(t);
   }, [auto, running, step]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const s = STEPS[step];
   const recent = (p: Phone) => p.messages.filter((m) => m.at >= startAt);
-  const accepted = order?.shares.filter((x) => x.status === "accepted").length ?? 0;
 
   return (
     <div className="demo-page">
@@ -143,7 +168,7 @@ export default function Demo() {
           )}
           {step > 0 && step < STEPS.length - 1 && <button className="ghost" onClick={start} disabled={running}>↺ Restart</button>}
         </div>
-        <p className="demo-foot">Live app, dummy data. <a href="/">Try the buyer chat yourself</a> · <a href="/phones">Producer phones</a></p>
+        <p className="demo-foot">Live app, dummy data. <a href="/">Home</a> · <a href="/chat">Try the buyer chat yourself</a> · <a href="/phones">Producer phones</a></p>
       </section>
 
       <section className="demo-buyer">
@@ -151,11 +176,11 @@ export default function Demo() {
         <div className="phone-frame demo-tall">
           <div className="wa-app">
             <header className="wa-header">
-              <div className="wa-avatar">🎁</div>
-              <div className="wa-title"><b>Hadaya Liwa · هدايا ليوا</b><small>{typing ? "typing…" : "Al Dhafra gift cooperative"}</small></div>
+              <div className="wa-avatar hadi-av"><Hadi variant="head" /></div>
+              <div className="wa-title"><b>Hadi · Hadaya Liwa</b><small>{typing ? "typing…" : "Al Dhafra gift cooperative"}</small></div>
             </header>
             <div className="wa-body">
-              <div className="wa-notice">🔒 Pilot: payments, VAT and deposits are simulated.</div>
+              <div className="wa-notice">🔒 Pilot: the deposit checkout is a demo. No money moves.</div>
               {chat.map((m, i) => <Bubble key={i} out={m.from === "me"} first={i === 0 || chat[i - 1].from !== m.from} text={m.text} at={m.at} read />)}
               {typing && <Typing />}
               <div ref={chatEnd} />
@@ -192,15 +217,18 @@ export default function Demo() {
           {!order ? <small className="sub">No order yet. It appears here as soon as the buyer confirms.</small> : (
             <>
               <div><b>{order.ref}</b> · {order.company} · {order.pricing.qty} × {order.pricing.tier} · deliver by {order.deliverBy}, {order.city}</div>
-              <div>Total {aed(order.pricing.totalAed)} · deposit {aed(order.pricing.depositAed)} (simulated){order.pricing.discountPct ? ` · ${order.pricing.discountPct}% volume discount` : ""}</div>
+              <div>Total {aed(order.pricing.totalAed)}{order.pricing.discountPct ? ` · ${order.pricing.discountPct}% volume discount` : ""} · deposit {aed(order.pricing.depositAed)} <span className={`pill ${order.depositPaidAt ? "accepted" : "pending"}`}>{order.depositPaidAt ? "paid" : "due"}</span></div>
               <table>
                 <tbody>
                   {order.shares.map((x) => (
-                    <tr key={x.memberId}><td>{x.memberName}</td><td>{x.boxes} boxes</td><td>{aed(x.shareAed)}</td><td><span className={`pill ${x.status}`}>{x.status}</span></td></tr>
+                    <tr key={x.memberId}><td>{x.memberName}</td><td>{x.boxes} boxes{x.offeredBoxes != null && x.status !== "declined" && <small className="sub"> {x.extra ? `(+${x.boxes - x.offeredBoxes} extra)` : `of ${x.offeredBoxes}`}</small>}</td><td>{x.status === "declined" ? "–" : aed(x.shareAed)}</td><td><span className={`pill ${x.status}`}>{x.status}</span></td></tr>
                   ))}
                 </tbody>
               </table>
-              <div><b>{accepted}/{order.shares.length} accepted</b>{order.shares.some((x) => x.status === "declined") && " · 1 share declined: reassign those boxes"}</div>
+              <div>
+                <b>{order.shares.filter((x) => x.status === "accepted").reduce((n, x) => n + x.boxes, 0)}/{order.pricing.qty} boxes pledged</b>
+                {order.openBoxes > 0 ? <> · <span className="pill pending">{order.openBoxes} open</span> offered to the families</> : order.shares.every((x) => x.status !== "pending") ? " · fully covered" : ""}
+              </div>
             </>
           )}
         </div>

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Bubble } from "../WaParts";
+import Hadi from "../Hadi";
 
 type Msg = { id: string; at: string; direction: "to-phone" | "from-phone"; body: string };
 type Phone = { id: string; nameEn: string; nameAr: string; phone: string; messages: Msg[] };
@@ -12,9 +13,9 @@ function PhoneScreen({ p, busy, onReply }: { p: Phone; busy: boolean; onReply: (
     <div className="phone-frame">
       <div className="wa-app">
         <header className="wa-header">
-          <div className="wa-avatar">🎁</div>
+          <div className="wa-avatar hadi-av"><Hadi variant="head" /></div>
           <div className="wa-title">
-            <b>Hadaya Liwa</b>
+            <b>Hadi · Hadaya Liwa</b>
             <small>{p.nameEn} · {p.phone}</small>
           </div>
         </header>
@@ -52,7 +53,7 @@ export default function Phones() {
     <div className="phones-page">
       <div style={{ maxWidth: 1200, margin: "0 auto 10px" }}>
         <h1>Producer phones (simulated) · هواتف المنتجين</h1>
-        <p className="sub" style={{ color: "#3b4a54" }}>Each phone is one cooperative member&apos;s WhatsApp. When a buyer confirms an order, the member&apos;s share arrives here: tap 1 to accept or 2 to decline. Refreshes every 4 s. <a href="/">Buyer chat</a> · <a href="/admin">Admin</a></p>
+        <p className="sub" style={{ color: "#3b4a54" }}>Each phone is one cooperative member&apos;s WhatsApp. When a buyer confirms an order, the member&apos;s share arrives here: tap 1 to accept or 2 to decline. Refreshes every 4 s. <a href="/">Home</a> · <a href="/chat">Buyer chat</a> · <a href="/admin">Admin</a></p>
       </div>
       <div className="phones-grid">
         {phones.map((p) => <PhoneScreen key={p.id} p={p} busy={busy === p.id} onReply={(t) => reply(p.id, t)} />)}

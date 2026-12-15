@@ -2,7 +2,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { orderStatus, restockMembers } from "@/lib/orders";
 
-export const dynamic = "force-dynamic";
 
 export async function POST() {
   await restockMembers();

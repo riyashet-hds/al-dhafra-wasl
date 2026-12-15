@@ -1,40 +1,73 @@
-# Hadaya Liwa (هدايا ليوا)
+# Hadaya Liwa · هدايا ليوا
 
-**Al Dhafra producers, filling corporate gift orders together.** Tatweer Hackathon Edition 2 · Track 2: Community
+**Corporate gifting from the heart of Al Dhafra.** Companies order gift boxes on WhatsApp; we curate each box from the region's family producers (Liwa dates, Sadu weaving, desert honey, bakhoor) and deliver a gift that carries its heritage.
 
-> **Pivot, 15 Dec 2026.** Our Round 2 submission was **Wasl**, a WhatsApp + NFC/QR link between festival visitors and vendors. About 45 Tatweer teams built similar post-festival reorder tools, so we pivoted to **Hadaya Liwa**: Al Dhafra producers jointly fill corporate gift orders (Ramadan, Eid, National Day) as a cooperative. Same mission (lasting income after visitors leave), bigger repeat buyers. Carried over: WhatsApp-first and bilingual. Details: [docs/pivot.md](docs/pivot.md). The Wasl plan is kept for the record in [docs/plan.md](docs/plan.md).
+Tatweer Hackathon Edition 2 · Track 2: Community
 
-**Live app:** https://hadaya-liwa.vercel.app · **Guided demo at [`/demo`](https://hadaya-liwa.vercel.app/demo)** · Buyer chat at `/` · Producer phones (simulated) at `/phones` · Admin at `/admin` · Tester log at `/test-log`
+### ▶ Live site: **https://hadaya-liwa.vercel.app**
 
-## Demo mode (current deployment)
+| Open this | What you see |
+| --- | --- |
+| [**1-minute demo**](https://hadaya-liwa.vercel.app/demo) | Press **Auto-play**: a full order from first message to paid deposit, with the families' phones and the dashboard side by side. Best place to start. |
+| [Home](https://hadaya-liwa.vercel.app) · [عربي](https://hadaya-liwa.vercel.app/ar) | What we do, how it works, the gift boxes, why companies gift with us |
+| [Order on WhatsApp with Hadi](https://hadaya-liwa.vercel.app/chat) | Chat with Hadi, our assistant, as a company buyer (English or Arabic) |
+| [The families](https://hadaya-liwa.vercel.app/families) | The four example producer families and what they make |
+| [Heritage](https://hadaya-liwa.vercel.app/heritage) | Al Dhafra's land, history, crafts and festivals, and the Amul model we follow |
+| [Family phones](https://hadaya-liwa.vercel.app/phones) | What producers receive on WhatsApp (simulated) and how they reply |
+| [Admin](https://hadaya-liwa.vercel.app/admin) | Live orders, shares and deposits (password protected) |
+| [Tester log](https://hadaya-liwa.vercel.app/test-log) | Feedback form for testers |
 
-The live app runs with **no third-party keys and dummy data**:
+> **Payments, VAT and deposits are simulated.** Prices, discounts, VAT and the 30% deposit are calculated for real, but the checkout page collects no card details and no money moves. The four families and their photos are illustrative (AI-generated images).
 
-| Part | Demo mode (no keys) | With keys |
-| --- | --- | --- |
-| Assistant | Scripted assistant (`lib/scripted-agent.ts`): asks the same five questions in English or Arabic and calls the same pricing functions | Google Gemini (`GEMINI_API_KEY`) with function calling |
-| WhatsApp | Simulated: producer messages appear on 4 on-screen phones at `/phones`, where you tap 1 or 2 | Twilio WhatsApp Sandbox |
-| Storage | Vercel Blob in the project's own Vercel account (no outside key) | Supabase (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`) |
-| Members | 4 sample producers with demo numbers +971500000001 to 4 | Testers' real numbers, set in `/admin` |
+---
 
-**Guided walkthrough:** open https://hadaya-liwa.vercel.app/demo on a laptop and press **Auto-play** (or **Next** step by step). It plays a full order on the live app: a buyer orders 250 Signature boxes, gets the quote, confirms, the four producers receive their shares, three accept and one declines, and the dashboard updates. Each run restores member stock first, so the split is always 107 / 71 / 53 / 19. Good for the demo video.
+## The idea in one picture
 
-**How to test with 2 people (phone browsers):**
-1. Buyer opens https://hadaya-liwa.vercel.app and orders, for example "250 Signature boxes", "28 December", "Abu Dhabi", "Test Company", then "yes".
-2. Producer opens https://hadaya-liwa.vercel.app/phones, sees their share arrive and taps **1 · Accept** or **2 · Decline**.
-3. Anyone with the admin password opens `/admin` and sees the order, each share and its status (refreshes every 5 s).
-4. Each tester fills in `/test-log`.
+```
+ Your company ──WhatsApp──▶ Hadi (our assistant) ──▶ quote ──▶ you confirm & pay 30% deposit
+                                                                   │
+         ┌─────────────────────────────────────────────────────────┘
+         ▼
+ The order is shared out to Al Dhafra families ──▶ each replies on WhatsApp with how many boxes they can make
+         │
+         ▼
+ We collect, check, pack one gift box per person ──▶ deliver to your company ──▶ families get paid
+```
 
-## What it does
+1. **You message us.** Text Hadi on WhatsApp: how many boxes, which tier, the date, the city, the company.
+2. **Families make them.** The order is shared out between producer families across Al Dhafra.
+3. **We put the box together.** We check quality and pack dates, honey, Sadu and bakhoor into one gift.
+4. **You get your gifts.** Delivered on time, with the story of who made them. The money goes to the families.
 
-1. A company buyer messages the Hadaya Liwa WhatsApp number (or uses the web chat at `/`).
-2. The assistant asks, one at a time: number of boxes, tier or per-box budget, deliver-by date, city, company.
-3. It prices the order with the cooperative's rules and shows the quote. Every number comes from the pricing tool, never from the AI.
-4. The buyer confirms. The order is split between member producers in proportion to their stock; leftover boxes go to the member with the lowest season earnings.
-5. Each producer gets their share on WhatsApp in Arabic and English and replies **1** (accept) or **2** (decline).
-6. `/admin` shows orders, each producer's share and their accept/decline status, refreshing every 5 seconds.
+## Why companies gift with us
 
-### Pricing rules (`lib/rules.ts`)
+- **A gift with a story.** Not another generic hamper: Liwa dates, Sadu and desert honey, with the family behind each one.
+- **Impact you can report.** The order pays Al Dhafra families directly, and you can see who made your boxes and what they earned, ready for CSR or ESG reporting.
+- **Proudly Emirati.** Made in the UAE by Emirati families, keeping crafts like Sadu (UNESCO-listed) alive.
+- **Easy for your team.** One WhatsApp message, fixed prices, volume discounts, one supplier and one invoice, in Arabic or English, for 10 boxes or 1,000.
+
+## The model: Amul, for Al Dhafra
+
+In 1946, small dairy farmers in Anand, Gujarat formed a cooperative so middlemen could no longer set their price. It became **Amul**, and from 1970 Operation Flood, led by Dr Verghese Kurien, spread the model across India's villages: the **White Revolution** that made India the world's largest milk producer. One farmer is too small to sell to big buyers; thousands together are not.
+
+Hadaya Liwa applies the same idea. One family with a palm grove or a loom can't supply a company's 500 Ramadan gifts. Together, with us handling orders, quality, packing and delivery, they can. The four families on the site are examples; the network is built to grow to many more across the region.
+
+---
+
+## What works today
+
+| Built and working | Simulated in this pilot |
+| --- | --- |
+| Hadi, the ordering assistant (Google Gemini, with a scripted fallback), English and Arabic, one question at a time, never invents prices | **Payments, VAT invoices and deposits**: the checkout page pretends to take the deposit; no money moves |
+| Pricing, discounts, VAT, deposit and delivery-date rules (`lib/rules.ts`, unit-tested) | **WhatsApp for families**: shown on on-screen phones at `/phones` (the Twilio WhatsApp webhook is built and tested, used when keys are set) |
+| Sharing an order between families in proportion to their stock | **Families and stock**: 4 sample producers with sample stock and earnings |
+| Family replies: `1` accept, `2` decline, or a number of boxes they can make; unfilled boxes are offered to the other families | **Delivery and logistics**: not handled |
+| Live admin dashboard (polls every 5 s), tester log, guided demo | |
+| Full English and Arabic site | |
+
+The guided demo uses pre-written messages, so it costs no AI tokens and plays the same way every time: 250 Signature boxes are split 107 / 71 / 53 / 19; one family pledges 80 of its 107, one declines, the other two take up the open boxes, and the deposit is paid.
+
+## Pricing rules (`lib/rules.ts`)
 
 | Rule | Value |
 | --- | --- |
@@ -42,67 +75,71 @@ The live app runs with **no third-party keys and dummy data**:
 | Volume discount | 5% from 200 boxes, 8% from 500 |
 | VAT | 5% on the discounted amount |
 | Deposit | 30% of the total |
-| Lead time | Delivery at least 7 days from today, or the quote is refused |
-| Allocation | Proportional to member stock (rounded down); leftovers to the member with the lowest season earnings |
+| Delivery date | At least 7 days and at most a year from today |
+| Sharing | In proportion to each family's stock (rounded down); leftover boxes to the family with the lowest season earnings |
 
-Worked example (tested in `tests/rules.test.ts`): 250 Signature boxes → AED 22,500 − 5% (1,125) = 21,375 + VAT 1,068.75 = **AED 22,443.75**, deposit AED 6,733.13. Split across the 4 sample members (stock 300/200/150/50): 107, 71, 53 and 17+2 = 19 boxes to Al Qasr Honey, the lowest earner.
+Worked example (tested in `tests/rules.test.ts`): 250 Signature boxes → AED 22,500 − 5% (1,125) = 21,375 + VAT 1,068.75 = **AED 22,443.75**; deposit AED 6,733.13. Shared across the 4 sample families (stock 300 / 200 / 150 / 50): 107, 71, 53 and 17 + 2 leftover = 19.
 
-## Real vs simulated
+## How to test it with two people
 
-| Real | Simulated |
-| --- | --- |
-| Pricing, discounts, VAT and deposit calculations, delivery-date check | **Payments**: no payment link, no money collected |
-| Allocation of each order across members | **VAT**: calculated and shown, no tax invoice issued |
-| Orders, shares and accept/decline, stored and shown live in `/admin` | **Deposits**: calculated and shown, not collected |
-| English and Arabic conversation | **Producers and stock**: 4 sample members with sample stock and earnings |
-| Tester log | **WhatsApp** (in demo mode): on-screen phones at `/phones` instead of real messages |
-| | **AI** (in demo mode): a scripted assistant instead of Gemini |
-| | **Delivery and logistics**: not handled |
+1. **Buyer:** open https://hadaya-liwa.vercel.app/chat on a phone and order, e.g. "250 Signature boxes", a date at least a week away, "Abu Dhabi", your company, then "yes". Open the payment link Hadi sends.
+2. **Family:** open https://hadaya-liwa.vercel.app/phones, see the share arrive and reply `1`, `2` or a number like `80`.
+3. **Organiser:** open `/admin` (password from `ADMIN_PASSWORD`) and watch the order, shares and deposit update.
+4. Both fill in `/test-log`.
 
-## Try it on WhatsApp (Twilio Sandbox)
+**On real WhatsApp (Twilio sandbox):** save +1 415 523 8886, send the sandbox join phrase, then say hello to Hadi. Families must join too and have their number saved in `/admin`.
 
-1. Save **+1 415 523 8886** in your contacts (Twilio's sandbox number; ours may differ, see the banner on the home page).
-2. Send the sandbox join phrase shown on the home page (for example `join <two-words>`) to that number on WhatsApp. Twilio replies that you joined.
-3. Say hello, for example "We need 150 gift boxes for National Day" or "نحتاج 150 علبة هدايا لليوم الوطني".
-4. To start over, send `new order` or `طلب جديد`.
+---
 
-**Producers** must also join the sandbox the same way (the sandbox only delivers to numbers that joined in the last 72 hours), and their number must be saved against a member in `/admin`. When an order is confirmed they get their share and reply `1` or `2`.
-
-## Run and deploy
+## Run it yourself
 
 ```bash
 npm install
-cp .env.example .env.local   # fill in the values
-npm test                     # rules, order flow, webhook signature and dedupe
-npm run dev
+cp .env.example .env.local   # optional: with no keys it runs in demo mode
+npm test
+npm run dev                  # http://localhost:3000
 ```
 
-With no keys at all the app runs in demo mode. Locally it keeps data in memory; on Vercel, connect a Blob store (Storage → Create → Blob) and it uses that.
+With no keys the app runs on dummy data with the scripted assistant and keeps data in memory. All settings are listed in [`.env.example`](.env.example) (secrets live only there, never in the code):
 
-**Deploy:**
-1. Supabase: create a project, run [`supabase/schema.sql`](supabase/schema.sql) in the SQL editor, copy the project URL and service-role key.
-2. Vercel: import this repository, set every variable from [`.env.example`](.env.example), deploy. Set `PUBLIC_BASE_URL` to the production URL and redeploy.
-3. Twilio: Console → Messaging → Try it out → Send a WhatsApp message → Sandbox settings. Set **When a message comes in** to `https://<your-app>/api/whatsapp` (POST).
-4. In `/admin`, put the testers' WhatsApp numbers on the members who should receive shares.
+| Variable | Purpose |
+| --- | --- |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | Hadi on Google Gemini (falls back to the scripted assistant without a key) |
+| `ADMIN_PASSWORD` | Protects `/admin` |
+| `DATABASE_URL` | Postgres (Neon) store; needed on Vercel so every instance sees the same orders |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Alternative store ([`supabase/schema.sql`](supabase/schema.sql)) |
+| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_WHATSAPP_FROM` | Real WhatsApp via the Twilio sandbox; webhook at `/api/whatsapp` (signature checked, duplicates ignored) |
+| `PUBLIC_BASE_URL` | Production URL, used for payment links and webhook signatures |
+| `NEXT_PUBLIC_SANDBOX_JOIN`, `NEXT_PUBLIC_SANDBOX_NUMBER` | Sandbox details shown to testers |
+| `MEMBER_PHONE_1` … `MEMBER_PHONE_4` | WhatsApp numbers of the four families |
+
+**Deploy:** import the repo into Vercel, add Neon from Storage (sets `DATABASE_URL`), set the variables above, deploy. For WhatsApp, point the Twilio sandbox's "When a message comes in" to `https://<your-app>/api/whatsapp` (POST).
 
 ## Code map
 
 ```
-lib/rules.ts         Pricing, delivery-date and allocation rules (pure, unit-tested)
-lib/agent.ts         Gemini function-calling loop: create_quote, confirm_order; max 6 tool calls per turn
-lib/scripted-agent.ts  Demo-mode assistant used when no GEMINI_API_KEY is set
-lib/orders.ts        Quotes, orders, allocations, producer 1/2 replies
-lib/store.ts         Document store: Supabase, else Vercel Blob, else in-memory (local dev)
-lib/whatsapp.ts      Twilio WhatsApp sender
-app/page.tsx         Web chat (same agent as WhatsApp)
-app/api/whatsapp     Twilio webhook: signature check, duplicate MessageSid ignored
-app/demo             Guided walkthrough (auto-play) for pitches and the demo video
-app/phones           Simulated producer WhatsApp (demo mode)
-app/admin            Orders, allocations, member phones (password from ADMIN_PASSWORD)
-app/test-log         Tester log form: name, role, start/end, rating, quote, would-use
-tests/               Vitest tests
-docs/pivot.md        Why we moved from Wasl to Hadaya Liwa
+lib/rules.ts            Pricing, delivery-date and sharing rules (pure, unit-tested)
+lib/agent.ts            Hadi on Gemini: create_quote and confirm_order tools, max 6 tool calls per turn
+lib/scripted-agent.ts   Hadi without AI (no key, and the guided demo)
+lib/orders.ts           Quotes, orders, shares, family replies and pledges, open boxes, deposit checkout
+lib/families.ts         The four example families
+lib/store.ts            Storage: Supabase, else Postgres, else Vercel Blob, else memory
+lib/api/*.ts            API handlers, served by app/api/[...route]/route.ts
+app/page.tsx, app/ar    Landing page (English, Arabic)
+app/heritage            Al Dhafra heritage and the Amul model
+app/families            The families
+app/chat                Order on WhatsApp with Hadi (web version)
+app/pay/[ref]           Simulated deposit checkout
+app/demo                Guided 1-minute walkthrough
+app/phones              Simulated family WhatsApp
+app/admin               Dashboard (password protected)
+app/test-log            Tester feedback form
+tests/                  Vitest tests
 ```
+
+## How we got here
+
+In Round 2 we submitted **Wasl**, a WhatsApp + NFC/QR link between festival visitors and vendors. About 45 teams built similar post-festival reorder tools, so we pivoted to **Hadaya Liwa**: the same mission (lasting income for Al Dhafra families after the visitors leave) with much bigger, repeat buyers: companies gifting every Ramadan, Eid and National Day. WhatsApp-first and bilingual carried over. Details in [docs/pivot.md](docs/pivot.md); the Wasl plan is kept in [docs/plan.md](docs/plan.md). Changes are logged in [CHANGELOG.md](CHANGELOG.md).
 
 ## Team
 

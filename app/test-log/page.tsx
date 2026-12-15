@@ -49,7 +49,7 @@ export default function TestLog() {
         </select>
         <p><button>Save</button> {status}</p>
       </form>
-      <p><a href="/">← Back to chat</a></p>
+      <p><a href="/">← Home</a> · <a href="/chat">Buyer chat</a></p>
     </main>
   );
 }

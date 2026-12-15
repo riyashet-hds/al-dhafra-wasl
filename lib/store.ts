@@ -1,8 +1,9 @@
-// Tiny document store: one Supabase table `docs(collection, id, data, created_at)`.
-// Without Supabase it uses Vercel Blob (BLOB_READ_WRITE_TOKEN, created by Vercel for the project),
+// Tiny document store: one table `docs(collection, id, data, created_at)` in Supabase or Postgres (DATABASE_URL).
+// Without either it uses Vercel Blob (BLOB_READ_WRITE_TOKEN, created by Vercel for the project),
 // and without either it falls back to process memory (local dev and tests only:
 // on Vercel, memory is not shared between function instances).
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
+import { neon } from "@neondatabase/serverless";
 import { get as blobGet, put as blobPut, list as blobList, del as blobDel } from "@vercel/blob";
 
 export interface Store {
@@ -123,17 +124,83 @@ class BlobStore implements Store {
   }
 }
 
+// Postgres (Neon over HTTP), used when DATABASE_URL is set. Creates its one table on first use.
+class PostgresStore implements Store {
+  private sql: ReturnType<typeof neon>;
+  private ready: Promise<unknown> | null = null;
+  constructor(url: string) { this.sql = neon(url); }
+  private init() {
+    this.ready ??= this.sql`create table if not exists docs (
+      collection text not null, id text not null, data jsonb not null,
+      created_at timestamptz not null default now(), primary key (collection, id))`;
+    return this.ready;
+  }
+  async get<T>(c: string, id: string) {
+    await this.init();
+    const rows = (await this.sql`select data from docs where collection = ${c} and id = ${id}`) as { data: T }[];
+    return rows[0]?.data ?? null;
+  }
+  async put<T>(c: string, id: string, data: T) {
+    await this.init();
+    await this.sql`insert into docs (collection, id, data) values (${c}, ${id}, ${JSON.stringify(data)}::jsonb)
+      on conflict (collection, id) do update set data = excluded.data`;
+  }
+  async insertIfAbsent<T>(c: string, id: string, data: T) {
+    await this.init();
+    const rows = (await this.sql`insert into docs (collection, id, data) values (${c}, ${id}, ${JSON.stringify(data)}::jsonb)
+      on conflict do nothing returning id`) as unknown[];
+    return rows.length > 0;
+  }
+  async list<T>(c: string) {
+    await this.init();
+    const rows = (await this.sql`select data from docs where collection = ${c} order by created_at, id limit 1000`) as { data: T }[];
+    return rows.map((r) => r.data);
+  }
+  async clear(c: string) {
+    await this.init();
+    await this.sql`delete from docs where collection = ${c}`;
+  }
+}
+
+// If the remote store fails (quota, outage), keep the app working from memory on this instance.
+class FallbackStore implements Store {
+  private failed = false;
+  private mem = new MemoryStore();
+  constructor(private remote: Store, private name: string) {}
+  private async run<R>(f: (s: Store) => Promise<R>): Promise<R> {
+    if (!this.failed) {
+      try { return await f(this.remote); } catch (e) {
+        console.error(`[store] ${this.name} failed, falling back to memory`, e);
+        this.failed = true;
+      }
+    }
+    return f(this.mem);
+  }
+  get kind() { return this.failed ? `memory (${this.name} unavailable)` : this.name; }
+  get<T>(c: string, id: string) { return this.run((s) => s.get<T>(c, id)); }
+  put<T>(c: string, id: string, d: T) { return this.run((s) => s.put(c, id, d)); }
+  insertIfAbsent<T>(c: string, id: string, d: T) { return this.run((s) => s.insertIfAbsent(c, id, d)); }
+  list<T>(c: string) { return this.run((s) => s.list<T>(c)); }
+  clear(c: string) { return this.run((s) => s.clear(c)); }
+}
+
 const g = globalThis as unknown as { __hadayaStore?: Store };
+
+function baseKind() {
+  if (process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) return "supabase";
+  if (process.env.DATABASE_URL) return "postgres";
+  if (process.env.BLOB_READ_WRITE_TOKEN && process.env.USE_VERCEL_BLOB !== "0") return "vercel-blob";
+  return "memory";
+}
 
 export function store(): Store {
   if (!g.__hadayaStore) {
-    const url = process.env.SUPABASE_URL;
-    const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-    g.__hadayaStore = url && key
-      ? new SupabaseStore(createClient(url, key, { auth: { persistSession: false } }))
-      : process.env.BLOB_READ_WRITE_TOKEN
-        ? new BlobStore()
-        : new MemoryStore();
+    const k = baseKind();
+    g.__hadayaStore =
+      k === "supabase" ? new FallbackStore(new SupabaseStore(createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } })), k)
+      : k === "postgres" ? new FallbackStore(new PostgresStore(process.env.DATABASE_URL!), k)
+      : k === "vercel-blob" ? new FallbackStore(new BlobStore(), k)
+      : new MemoryStore();
   }
   return g.__hadayaStore;
 }
@@ -143,5 +210,7 @@ export function setStoreForTests(s: Store | undefined) {
 }
 export const newMemoryStore = (): Store => new MemoryStore();
 
-export const storeKind = () =>
-  process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY ? "supabase" : process.env.BLOB_READ_WRITE_TOKEN ? "vercel-blob" : "memory";
+export const storeKind = () => {
+  const s = g.__hadayaStore;
+  return s instanceof FallbackStore ? s.kind : baseKind();
+};

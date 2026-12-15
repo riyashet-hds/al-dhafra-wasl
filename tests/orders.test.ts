@@ -67,3 +67,46 @@ describe("resetDemoData", () => {
     expect(ms[0].phone).toBe("+971555555555");
   });
 });
+
+describe("pledges and open demand", () => {
+  beforeEach(() => setStoreForTests(newMemoryStore()));
+
+  it("a smaller pledge or a decline goes out as open demand that another family can take", async () => {
+    await getMembers();
+    const q = (await createQuote({ qty: 250, tier: "signature", deliver_by: "2026-12-28", city: "Abu Dhabi", company: "X" }, "c", TODAY)) as unknown as { quote_id: string };
+    const { orderStatus } = await import("../lib/orders");
+    const c = (await confirmOrder(q.quote_id, "c", "web", TODAY)) as unknown as { order_ref: string };
+
+    // Umm Saeed can only make 80 of her 107.
+    expect(await handleProducerReply("+971500000001", "80")).toContain("pledged 80 of 107");
+    // Al Qasr Honey declines its 19.
+    expect(await handleProducerReply("+971500000004", "2")).toContain("declined");
+    let o = (await orderStatus(c.order_ref))!;
+    expect(o.openBoxes).toBe(27 + 19);
+    // Stock comes back: 300 - 80, and Al Qasr is back to 50.
+    expect((await getMembers()).map((m) => m.stockBoxes)).toEqual([220, 129, 97, 50]);
+
+    // Bin Hamad accepts its share and is offered the open boxes in the same reply flow later.
+    expect(await handleProducerReply("+971500000002", "1")).toContain("accepted 71");
+    // With no pending share, a number takes open demand.
+    expect(await handleProducerReply("+971500000002", "30")).toContain("30 more boxes");
+    expect(await handleProducerReply("+971500000003", "1")).toContain("accepted 53");
+    // She offers 20 but only 16 are still open, which completes the order.
+    const last = await handleProducerReply("+971500000003", "٢٠");
+    expect(last).toContain("16 more boxes");
+    expect(last).toContain("fully covered");
+    o = (await orderStatus(c.order_ref))!;
+    expect(o.openBoxes).toBe(46 - 30 - 16);
+    const shares = Object.fromEntries(o.shares.map((s) => [s.memberId, s.boxes]));
+    expect(shares).toEqual({ m1: 80, m2: 101, m3: 69, m4: 19 });
+    expect(o.shares.reduce((n, s) => n + (s.status === "accepted" ? s.boxes : 0), 0)).toBe(250);
+    // Messages went out offering the open boxes.
+    const outbox = await store().list<{ body: string }>("outbox");
+    expect(outbox.some((m) => m.body.includes("open demand"))).toBe(true);
+  });
+
+  it("rejects delivery more than a year away", async () => {
+    const r = await createQuote({ qty: 50, tier: "essential", deliver_by: "2030-12-23", city: "Dubai", company: "X" }, "c", TODAY);
+    expect(r).toMatchObject({ ok: false });
+  });
+});

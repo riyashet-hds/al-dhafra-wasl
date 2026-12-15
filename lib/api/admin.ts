@@ -5,7 +5,6 @@ import { aiMode } from "@/lib/agent";
 import { twilioConfigured } from "@/lib/whatsapp";
 import { AllocationRow, getMembers, Order, resetDemoData, setAllocationStatus, updateMember } from "@/lib/orders";
 
-export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
   if (!isAdmin(req)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

@@ -38,6 +38,10 @@ export interface AllocationRow {
   boxes: number;
   shareAed: number;
   status: AllocationStatus;
+  /** Boxes first proposed to this family, when they pledged fewer (or took extra). */
+  offeredBoxes?: number;
+  /** True for boxes a family took from open demand after someone else fell short. */
+  extra?: boolean;
   notified: string; // Twilio SID or "not-sent:<reason>"
   createdAt: string;
   respondedAt?: string;
@@ -55,7 +59,16 @@ export interface Order {
   deliverBy: string;
   pricing: Pricing;
   allocationIds: string[];
+  /** Boxes no family has taken yet (declines and partial pledges), offered to the rest as open demand. */
+  openBoxes?: number;
+  /** Simulated deposit payment. */
+  depositPaidAt?: string;
+  depositMethod?: string;
 }
+
+/** Where buyers pay the (simulated) deposit. */
+export const paymentLink = (ref: string) =>
+  `${(process.env.PUBLIC_BASE_URL || "https://hadaya-liwa.vercel.app").replace(/\/$/, "")}/pay/${ref}`;
 
 export const todayUae = () =>
   new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dubai", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
@@ -160,11 +173,11 @@ export async function confirmOrder(quoteId: string, conversationId: string, chan
       `هدايا ليوا – طلب ${ref}\n` +
       `${m.nameAr}، حصتك: ${a.boxes} علبة (${t.nameAr}) بقيمة ${row.shareAed.toLocaleString("en")} درهم.\n` +
       `التسليم قبل ${quote.deliverBy} – ${quote.city}.\n` +
-      `رد بـ 1 للقبول أو 2 للاعتذار.\n\n` +
+      `رد بـ 1 لقبول الحصة كاملة، أو 2 للاعتذار، أو أرسل عدد العلب الذي تستطيع تجهيزه.\n\n` +
       `Hadaya Liwa – order ${ref}\n` +
       `${m.nameEn}, your share: ${a.boxes} ${t.nameEn} boxes, AED ${row.shareAed.toLocaleString("en")}.\n` +
       `Deliver by ${quote.deliverBy}, ${quote.city}.\n` +
-      `Reply 1 to accept or 2 to decline.`;
+      `Reply 1 to accept it all, 2 to decline, or send the number of boxes you can make (e.g. 80).`;
     row.notified = await sendWhatsApp(m.phone, body);
     await s.put("allocations", row.id, row);
     await s.put("members", m.id, { ...m, stockBoxes: m.stockBoxes - a.boxes });
@@ -183,25 +196,114 @@ export async function confirmOrder(quoteId: string, conversationId: string, chan
     total_aed: quote.pricing.totalAed,
     deposit_aed: quote.pricing.depositAed,
     producers_notified: allocations.length,
-    note: "Deposit payment is SIMULATED: no payment link is real and no money is collected.",
+    payment_link: paymentLink(ref),
+    note: "Give the buyer payment_link to pay the 30% deposit. It is a demo checkout in this pilot: no money moves.",
   };
 }
 
-/** If `phone` belongs to a member with a pending allocation and `text` is 1 or 2, record it. */
+const toWesternDigits = (t: string) => t.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
+
+/**
+ * A family's WhatsApp reply. On a pending share: 1 = accept it all, 2 = decline, a number = pledge that many boxes.
+ * With no pending share, a number takes boxes from an order's open demand.
+ * Boxes not taken (declines, smaller pledges) go back to the family's stock and out to the others as open demand.
+ * Returns the reply to send back, or null if the message isn't a producer reply.
+ */
 export async function handleProducerReply(phone: string, text: string, orderRef?: string): Promise<string | null> {
-  const choice = text.trim().replace("١", "1").replace("٢", "2");
-  if (choice !== "1" && choice !== "2") return null;
+  const t = toWesternDigits(text.trim());
+  if (!/^\d{1,4}$/.test(t)) return null;
+  const n = Number(t);
+  const s = store();
   const p = normalizePhone(phone);
-  const pending = (await store().list<AllocationRow>("allocations"))
-    .filter((a) => normalizePhone(a.phone) === p && a.status === "pending" && (!orderRef || a.orderRef === orderRef));
-  if (pending.length === 0) return null;
-  const a = pending[0]; // oldest first
-  await setAllocationStatus(a.id, choice === "1" ? "accepted" : "declined");
-  const more = pending.length - 1;
-  const tail = more > 0 ? `\n(${more} more pending / ${more} طلبات أخرى بانتظار ردك)` : "";
-  return choice === "1"
-    ? `شكراً! تم تسجيل قبولك لـ ${a.boxes} علبة (طلب ${a.orderRef}).\nThanks! You accepted ${a.boxes} boxes for order ${a.orderRef}.${tail}`
-    : `تم تسجيل اعتذارك عن طلب ${a.orderRef}. سيتواصل معك الفريق.\nNoted: you declined order ${a.orderRef}. The team will follow up.${tail}`;
+  const all = await s.list<AllocationRow>("allocations");
+  const pending = all.filter((a) => normalizePhone(a.phone) === p && a.status === "pending" && (!orderRef || a.orderRef === orderRef));
+
+  if (pending.length > 0) {
+    const a = pending[0]; // oldest first
+    const more = pending.length - 1;
+    const tail = more > 0 ? `\n(${more} more pending / ${more} طلبات أخرى بانتظار ردك)` : "";
+    const now = new Date().toISOString();
+    if (n === 2 || n === 0) {
+      await s.put("allocations", a.id, { ...a, status: "declined", respondedAt: now });
+      await returnStock(a.memberId, a.boxes);
+      await openDemand(a.orderId, a.boxes, a.memberId);
+      return `تم تسجيل اعتذارك عن طلب ${a.orderRef}. سنعرض العلب على بقية الأسر.\nNoted: you declined order ${a.orderRef}. We'll offer the boxes to the other families.${tail}`;
+    }
+    const pledged = n === 1 ? a.boxes : Math.min(n, a.boxes);
+    const short = a.boxes - pledged;
+    const order = await s.get<Order>("orders", a.orderId);
+    const shareAed = order ? memberShareAed(pledged, order.pricing) : a.shareAed;
+    await s.put("allocations", a.id, { ...a, status: "accepted", boxes: pledged, shareAed, offeredBoxes: short ? a.boxes : undefined, respondedAt: now });
+    if (short > 0) {
+      await returnStock(a.memberId, short);
+      await openDemand(a.orderId, short, a.memberId);
+      return `شكراً! سجلنا ${pledged} علبة من ${a.boxes} (طلب ${a.orderRef}). سنعرض الـ ${short} الباقية على بقية الأسر.\nThanks! You pledged ${pledged} of ${a.boxes} boxes for ${a.orderRef}. We'll offer the other ${short} to the other families.${tail}`;
+    }
+    const over = n > a.boxes ? `\nWe noted all ${a.boxes} boxes of your share. If more boxes open up, we'll message you. / سجلنا حصتك كاملة.` : "";
+    // Boxes may have opened up while this family's share was pending: offer them now.
+    const open = order && (order.openBoxes ?? 0) > 0 ? order.openBoxes! : 0;
+    const offer = open ? `\n${open} more boxes on ${a.orderRef} still need a maker. Reply with how many you can add. / ما زالت ${open} علبة متاحة، أرسل العدد الذي تستطيع إضافته.` : "";
+    return `شكراً! تم تسجيل قبولك لـ ${pledged} علبة (طلب ${a.orderRef}).\nThanks! You accepted ${pledged} boxes for order ${a.orderRef}.${over}${offer}${tail}`;
+  }
+
+  // No pending share: a number takes boxes from an order with open demand.
+  if (n < 1) return null;
+  const members = await getMembers();
+  const m = members.find((x) => normalizePhone(x.phone) === p);
+  if (!m) return null;
+  const orders = (await s.list<Order>("orders")).filter((o) => (o.openBoxes ?? 0) > 0 && (!orderRef || o.ref === orderRef));
+  const order = orders[0];
+  if (!order) return null;
+  const take = Math.min(n, order.openBoxes!, m.stockBoxes);
+  if (take <= 0) return `شكراً! لا يوجد لديكم مخزون كافٍ حالياً.\nThanks! Your stock is full for now, so we can't add boxes.`;
+  const shareAed = memberShareAed(take, order.pricing);
+  const existing = all.find((a) => a.orderId === order.id && a.memberId === m.id && a.status === "accepted");
+  if (existing) {
+    const boxes = existing.boxes + take;
+    await s.put("allocations", existing.id, { ...existing, boxes, shareAed: memberShareAed(boxes, order.pricing), offeredBoxes: existing.offeredBoxes ?? existing.boxes, extra: true });
+  } else {
+    const row: AllocationRow = {
+      id: randomUUID(), orderId: order.id, orderRef: order.ref, memberId: m.id, memberName: m.nameEn, phone: m.phone,
+      boxes: take, shareAed, status: "accepted", extra: true, notified: "", createdAt: new Date().toISOString(), respondedAt: new Date().toISOString(),
+    };
+    await s.put("allocations", row.id, row);
+    await s.put("orders", order.id, { ...order, allocationIds: [...order.allocationIds, row.id] });
+  }
+  await s.put("members", m.id, { ...m, stockBoxes: m.stockBoxes - take });
+  const left = order.openBoxes! - take;
+  const fresh = (await s.get<Order>("orders", order.id))!;
+  await s.put("orders", order.id, { ...fresh, openBoxes: left });
+  const tail = left > 0 ? `\n${left} boxes are still open. / ما زالت ${left} علبة متاحة.` : `\nOrder ${order.ref} is now fully covered. / اكتمل الطلب.`;
+  return `شكراً! أضفنا لك ${take} علبة في طلب ${order.ref} (${shareAed.toLocaleString("en")} درهم).\nThanks! ${take} more boxes for you on ${order.ref}, AED ${shareAed.toLocaleString("en")}.${tail}`;
+}
+
+async function returnStock(memberId: string, delta: number) {
+  const s = store();
+  const m = await s.get<Member>("members", memberId);
+  if (m) await s.put("members", memberId, { ...m, stockBoxes: m.stockBoxes + delta });
+}
+
+/** Add boxes to an order's open demand and offer them on WhatsApp to every other family with stock and no pending share. */
+async function openDemand(orderId: string, boxes: number, fromMemberId: string) {
+  const s = store();
+  const order = await s.get<Order>("orders", orderId);
+  if (!order || boxes <= 0) return;
+  const openBoxes = (order.openBoxes ?? 0) + boxes;
+  await s.put("orders", orderId, { ...order, openBoxes });
+  const allocs = (await s.list<AllocationRow>("allocations")).filter((a) => a.orderId === orderId);
+  const t = TIERS[order.pricing.tier];
+  const perBox = memberShareAed(1, order.pricing);
+  for (const m of await getMembers()) {
+    if (m.id === fromMemberId || m.stockBoxes <= 0) continue;
+    if (allocs.some((a) => a.memberId === m.id && a.status === "pending")) continue; // they'll hear when they reply
+    await sendWhatsApp(m.phone,
+      `هدايا ليوا – طلب متاح ${order.ref}\n` +
+      `${openBoxes} علبة (${t.nameAr}) ما زالت بحاجة إلى منتج، ${perBox} درهم للعلبة، التسليم قبل ${order.deliverBy} – ${order.city}.\n` +
+      `أرسل عدد العلب التي تستطيع تجهيزها.\n\n` +
+      `Hadaya Liwa – open demand on ${order.ref}\n` +
+      `${openBoxes} ${t.nameEn} boxes still need a maker, AED ${perBox} a box, deliver by ${order.deliverBy}, ${order.city}.\n` +
+      `Reply with how many you can make.`);
+  }
 }
 
 export async function setAllocationStatus(id: string, status: AllocationStatus) {
@@ -238,6 +340,43 @@ export async function orderStatus(ref: string) {
   const allocs = (await s.list<AllocationRow>("allocations")).filter((a) => a.orderId === order.id);
   return {
     ref: order.ref, company: order.company, city: order.city, deliverBy: order.deliverBy, pricing: order.pricing,
-    shares: allocs.map((a) => ({ memberId: a.memberId, memberName: a.memberName, boxes: a.boxes, shareAed: a.shareAed, status: a.status })),
+    openBoxes: order.openBoxes ?? 0, depositPaidAt: order.depositPaidAt ?? null,
+    shares: allocs.map((a) => ({ memberId: a.memberId, memberName: a.memberName, boxes: a.boxes, shareAed: a.shareAed, status: a.status, offeredBoxes: a.offeredBoxes ?? null, extra: Boolean(a.extra) })),
+  };
+}
+
+/** Simulated deposit payment from the checkout page: marks the order paid and tells the families to start. */
+export async function payDeposit(ref: string, method: string) {
+  const s = store();
+  const order = (await s.list<Order>("orders")).find((o) => o.ref === ref);
+  if (!order) return { ok: false as const, error: "No such order" };
+  if (order.depositPaidAt) return { ok: true as const, already: true, paidAt: order.depositPaidAt, receipt: receiptNo(order) };
+  const paidAt = new Date().toISOString();
+  await s.put("orders", order.id, { ...order, depositPaidAt: paidAt, depositMethod: method });
+  const allocs = (await s.list<AllocationRow>("allocations")).filter((a) => a.orderId === order.id && a.status !== "declined");
+  for (const a of allocs) {
+    await sendWhatsApp(a.phone,
+      `هدايا ليوا – ${order.ref}: وصل عربون العميل. يمكنكم البدء بتجهيز ${a.status === "pending" ? "حصتكم" : a.boxes + " علبة"}.\n` +
+      `Hadaya Liwa – ${order.ref}: the buyer's deposit is in. You can start preparing ${a.status === "pending" ? "your share" : a.boxes + " boxes"}.`);
+  }
+  if (order.channel === "whatsapp" && order.conversationId.startsWith("wa:")) {
+    await sendWhatsApp(order.conversationId.slice(3),
+      `Deposit received for ${order.ref}: AED ${order.pricing.depositAed.toLocaleString("en", { minimumFractionDigits: 2 })}. Receipt ${receiptNo(order)}. Thank you!\n` +
+      `وصل العربون لطلب ${order.ref}. شكراً لكم!`);
+  }
+  return { ok: true as const, already: false, paidAt, receipt: receiptNo(order) };
+}
+
+const receiptNo = (o: Order) => "RCPT-" + o.ref.slice(3) + "-" + o.id.slice(0, 4).toUpperCase();
+
+/** What the checkout page shows. */
+export async function checkoutView(ref: string) {
+  const order = (await store().list<Order>("orders")).find((o) => o.ref === ref);
+  if (!order) return null;
+  const t = TIERS[order.pricing.tier];
+  return {
+    ref: order.ref, company: order.company, city: order.city, deliverBy: order.deliverBy, createdAt: order.createdAt,
+    tierEn: t.nameEn, tierAr: t.nameAr, contentsEn: t.contentsEn, pricing: order.pricing,
+    depositPaidAt: order.depositPaidAt ?? null, receipt: order.depositPaidAt ? receiptNo(order) : null,
   };
 }

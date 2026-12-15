@@ -86,3 +86,11 @@ describe("worked example: 250 Signature boxes for National Day, seed members", (
     expect(memberShareAed(19, p)).toBe(1624.5);
   });
 });
+
+describe("delivery window", () => {
+  it("accepts up to a year ahead and rejects later dates", async () => {
+    const { checkDeliveryDate } = await import("../lib/rules");
+    expect(checkDeliveryDate("2027-12-15", "2026-12-15").ok).toBe(true);
+    expect(checkDeliveryDate("2027-12-16", "2026-12-15").ok).toBe(false);
+  });
+});

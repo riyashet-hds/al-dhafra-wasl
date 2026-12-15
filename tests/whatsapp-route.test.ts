@@ -5,7 +5,7 @@ vi.mock("next/server", async (orig) => ({ ...(await orig<typeof import("next/ser
 vi.mock("@/lib/agent", () => ({ chat: vi.fn(async () => "hi") }));
 
 import { newMemoryStore, setStoreForTests } from "../lib/store";
-import { POST } from "../app/api/whatsapp/route";
+import { POST } from "../lib/api/whatsapp";
 import { NextRequest, after } from "next/server";
 
 const URL_ = "https://example.test/api/whatsapp";

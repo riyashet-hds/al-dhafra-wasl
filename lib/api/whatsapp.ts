@@ -5,7 +5,6 @@ import { handleProducerReply } from "@/lib/orders";
 import { store } from "@/lib/store";
 import { normalizePhone, sendWhatsApp } from "@/lib/whatsapp";
 
-export const maxDuration = 60;
 
 const twiml = (msg?: string) => {
   const r = new twilio.twiml.MessagingResponse();

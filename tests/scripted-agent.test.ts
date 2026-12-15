@@ -32,8 +32,9 @@ describe("scripted demo assistant", () => {
     expect(out[0]).toMatch(/How many/);
     expect(out[5]).toContain("Total: AED 22,443.75");
     expect(out[5]).toContain("30% deposit: AED 6,733.13");
-    expect(out[5]).toMatch(/simulated/);
+    expect(out[5]).toMatch(/link to pay the deposit/);
     expect(out[6]).toMatch(/Order confirmed. Reference: HL-\d{4}/);
+    expect(out[6]).toMatch(/\/pay\/HL-\d{4}/);
     const outbox = await store().list<OutboxMessage>("outbox");
     expect(outbox.length).toBe(4);
     expect(outbox[0].body).toContain("107");

@@ -2,8 +2,8 @@
 import { useCallback, useEffect, useState } from "react";
 
 type Member = { id: string; nameEn: string; nameAr: string; productEn: string; phone: string; stockBoxes: number; seasonEarningsAed: number };
-type Alloc = { id: string; orderId: string; memberName: string; phone: string; boxes: number; shareAed: number; status: string; notified: string; respondedAt?: string };
-type Order = { id: string; ref: string; createdAt: string; channel: string; company: string; city: string; deliverBy: string; pricing: { tier: string; qty: number; totalAed: number; depositAed: number; discountPct: number } };
+type Alloc = { id: string; orderId: string; memberName: string; phone: string; boxes: number; shareAed: number; status: string; notified: string; respondedAt?: string; offeredBoxes?: number; extra?: boolean };
+type Order = { id: string; ref: string; createdAt: string; channel: string; company: string; city: string; deliverBy: string; openBoxes?: number; depositPaidAt?: string; pricing: { tier: string; qty: number; totalAed: number; depositAed: number; discountPct: number } };
 type TestLog = { id: string; name: string; role: string; start: string; end: string; rating: number; quote: string; wouldUse: string };
 type Data = { mode: { ai: string; storage: string; whatsapp: string }; members: Member[]; orders: Order[]; allocations: Alloc[]; testLogs: TestLog[] };
 
@@ -63,14 +63,14 @@ export default function Admin() {
         const acc = allocs.filter((a) => a.status === "accepted").length;
         return (
           <div key={o.id} style={{ marginBottom: 18 }}>
-            <b>{o.ref}</b> · {o.company} · {o.pricing.qty} × {o.pricing.tier} · {aed(o.pricing.totalAed)} (deposit {aed(o.pricing.depositAed)}, simulated) · deliver by {o.deliverBy}, {o.city} · via {o.channel} · {new Date(o.createdAt).toLocaleString()} · <b>{acc}/{allocs.length} accepted</b>
+            <b>{o.ref}</b> · {o.company} · {o.pricing.qty} × {o.pricing.tier} · {aed(o.pricing.totalAed)} (deposit {aed(o.pricing.depositAed)}, {o.depositPaidAt ? "paid (demo checkout)" : "due"}) · deliver by {o.deliverBy}, {o.city} · via {o.channel} · {new Date(o.createdAt).toLocaleString()} · <b>{acc}/{allocs.length} accepted</b>{(o.openBoxes ?? 0) > 0 && <> · <span className="pill pending">{o.openBoxes} boxes open</span></>}
             <table>
               <thead><tr><th>Producer</th><th>Boxes</th><th>Share</th><th>Status</th><th>WhatsApp</th><th></th></tr></thead>
               <tbody>
                 {allocs.map((a) => (
                   <tr key={a.id}>
                     <td>{a.memberName}<br /><small>{a.phone || "no phone"}</small></td>
-                    <td>{a.boxes}</td>
+                    <td>{a.boxes}{a.offeredBoxes != null && <small> {a.extra ? `(+${a.boxes - a.offeredBoxes} extra)` : `of ${a.offeredBoxes}`}</small>}</td>
                     <td>{aed(a.shareAed)}</td>
                     <td><span className={`pill ${a.status}`}>{a.status}</span>{a.respondedAt && <><br /><small>{new Date(a.respondedAt).toLocaleTimeString()}</small></>}</td>
                     <td><small>{a.notified.startsWith("not-sent") ? a.notified : a.notified === "simulated" ? "simulated" : "sent"}</small></td>
