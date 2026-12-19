@@ -1,5 +1,7 @@
 # Hadaya Liwa · هدايا ليوا
+
 **Judges: start with [JUDGES.md](JUDGES.md)**
+
 **Corporate gifting from the heart of Al Dhafra.** Companies order gift boxes on WhatsApp; we curate each box from the region's family producers (Liwa dates, Sadu weaving, desert honey, bakhoor) and deliver a gift that carries its heritage.
 
 Tatweer Hackathon Edition 2 · Track 2: Community
