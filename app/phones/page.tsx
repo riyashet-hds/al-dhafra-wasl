@@ -20,7 +20,9 @@ function PhoneScreen({ p, busy, onReply }: { p: Phone; busy: boolean; onReply: (
           </div>
         </header>
         <div className="wa-body">
-          <div className="wa-notice">Simulated WhatsApp for {p.nameEn} ({p.nameAr}). Demo number.</div>
+          <div className="wa-notice">{/^\+97150000000\d$/.test(p.phone)
+            ? <>Simulated WhatsApp for {p.nameEn} ({p.nameAr}). Demo number: tap a reply below.</>
+            : <>Live WhatsApp for {p.nameEn} ({p.nameAr}). Messages to and from this number show here.</>}</div>
           {p.messages.length === 0 && <div className="wa-day">No messages yet</div>}
           {p.messages.map((m, i) => (
             <Bubble key={m.id} out={m.direction === "from-phone"} first={i === 0 || p.messages[i - 1].direction !== m.direction} text={m.body} at={m.at} read />

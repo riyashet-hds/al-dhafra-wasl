@@ -2,6 +2,14 @@
 
 All notable changes to this project are recorded here, newest first.
 
+## WhatsApp (Twilio sandbox)
+- `lib/messaging.ts`: messaging adapter with `send()` and `receive()`; Twilio provider now, room for the Meta Cloud API later. Every message (WhatsApp, simulated and web chat) is logged to `conversations` and `messages`.
+- `/api/whatsapp`: signature checked, duplicate MessageSid ignored. Numbers saved on a member (members.phone) get the producer flow; everyone else talks to Hadi with the same tools as `/chat`.
+- Members: share message now reads "Order HL-0007: 107 x 500 g Khalas dates, you earn AED X. Reply 1 to accept, 2 to decline" (Arabic + English). Replies 1/accept/نعم and 2/decline/لا; "my balance"/"رصيدي" returns earnings. With no share pending, 1/2 no longer pledge a single box.
+- `/phones` reads each family's thread from the message log, so real WhatsApp traffic shows there too.
+- Home page and `/chat`: sandbox join steps with number, join code and QR code, plus "No WhatsApp? Use the web chat".
+- `TWILIO_SANDBOX_JOIN_CODE` replaces `NEXT_PUBLIC_SANDBOX_JOIN`/`NEXT_PUBLIC_SANDBOX_NUMBER` (read at runtime). Pricing and allocation rules unchanged.
+
 ## README rewrite
 - README rewritten around the current idea: live links table, one-picture flow, why companies gift with us, the Amul model, what works vs what is simulated, setup.
 - docs/pivot.md updated with pledges, deposit checkout, the business case and the Amul model.

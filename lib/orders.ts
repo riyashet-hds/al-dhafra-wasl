@@ -2,8 +2,8 @@
 import { randomUUID } from "crypto";
 import { store } from "./store";
 import { allocate, checkDeliveryDate, memberShareAed, price, Pricing, TIERS, TierId, tierForBudget } from "./rules";
-import { Member, seedMembersWithEnvPhones } from "./seed";
-import { normalizePhone, sendWhatsApp } from "./whatsapp";
+import { Member, seedMembersWithEnvPhones, unitOf } from "./seed";
+import { normalizePhone, send } from "./messaging";
 
 export interface QuoteInput {
   qty: number;
@@ -160,7 +160,6 @@ export async function confirmOrder(quoteId: string, conversationId: string, chan
 
   const orderId = randomUUID();
   const ref = "HL-" + Math.floor(1000 + Math.random() * 9000);
-  const t = TIERS[quote.pricing.tier];
   const allocations: AllocationRow[] = [];
   for (const a of split) {
     const m = members.find((x) => x.id === a.memberId)!;
@@ -169,16 +168,14 @@ export async function confirmOrder(quoteId: string, conversationId: string, chan
       boxes: a.boxes, shareAed: memberShareAed(a.boxes, quote.pricing), status: "pending", notified: "",
       createdAt: new Date().toISOString(),
     };
+    const u = unitOf(m);
+    const aed = row.shareAed.toLocaleString("en", { minimumFractionDigits: 2 });
     const body =
-      `هدايا ليوا – طلب ${ref}\n` +
-      `${m.nameAr}، حصتك: ${a.boxes} علبة (${t.nameAr}) بقيمة ${row.shareAed.toLocaleString("en")} درهم.\n` +
-      `التسليم قبل ${quote.deliverBy} – ${quote.city}.\n` +
-      `رد بـ 1 لقبول الحصة كاملة، أو 2 للاعتذار، أو أرسل عدد العلب الذي تستطيع تجهيزه.\n\n` +
-      `Hadaya Liwa – order ${ref}\n` +
-      `${m.nameEn}, your share: ${a.boxes} ${t.nameEn} boxes, AED ${row.shareAed.toLocaleString("en")}.\n` +
-      `Deliver by ${quote.deliverBy}, ${quote.city}.\n` +
-      `Reply 1 to accept it all, 2 to decline, or send the number of boxes you can make (e.g. 80).`;
-    row.notified = await sendWhatsApp(m.phone, body);
+      `هدايا ليوا – طلب ${ref}: ${a.boxes} × ${u.ar}، تكسب ${aed} درهم.\n` +
+      `التسليم قبل ${quote.deliverBy} – ${quote.city}. رد بـ 1 للقبول أو 2 للاعتذار (أو أرسل عدد العلب التي تستطيع تجهيزها).\n\n` +
+      `Hadaya Liwa – Order ${ref}: ${a.boxes} x ${u.en}, you earn AED ${aed}.\n` +
+      `Deliver by ${quote.deliverBy}, ${quote.city}. Reply 1 to accept, 2 to decline (or send how many you can make, e.g. 80).`;
+    row.notified = await send(m.phone, body, { role: "member", memberId: m.id });
     await s.put("allocations", row.id, row);
     await s.put("members", m.id, { ...m, stockBoxes: m.stockBoxes - a.boxes });
     allocations.push(row);
@@ -296,7 +293,7 @@ async function openDemand(orderId: string, boxes: number, fromMemberId: string) 
   for (const m of await getMembers()) {
     if (m.id === fromMemberId || m.stockBoxes <= 0) continue;
     if (allocs.some((a) => a.memberId === m.id && a.status === "pending")) continue; // they'll hear when they reply
-    await sendWhatsApp(m.phone,
+    await send(m.phone,
       `هدايا ليوا – طلب متاح ${order.ref}\n` +
       `${openBoxes} علبة (${t.nameAr}) ما زالت بحاجة إلى منتج، ${perBox} درهم للعلبة، التسليم قبل ${order.deliverBy} – ${order.city}.\n` +
       `أرسل عدد العلب التي تستطيع تجهيزها.\n\n` +
@@ -313,12 +310,14 @@ export async function setAllocationStatus(id: string, status: AllocationStatus) 
   await s.put("allocations", id, { ...a, status, respondedAt: new Date().toISOString() });
 }
 
-/** Demo reset: remove orders, quotes, shares, chats and simulated messages, and restore member stock.
+/** Demo reset: remove orders, quotes, shares and chat state, and restore member stock.
  *  Member phone numbers set in /admin and the tester log are kept. */
 export async function resetDemoData() {
   const s = store();
   const phones = new Map((await s.list<Member>("members")).map((m) => [m.id, m.phone]));
+  // The message log (messages) is kept as the record; /phones only shows messages after the reset time.
   for (const c of ["orders", "quotes", "allocations", "conversations", "outbox", "processed_messages", "members"]) await s.clear(c);
+  await s.put("meta", "reset", { at: new Date().toISOString() });
   for (const m of seedMembersWithEnvPhones()) await s.put("members", m.id, { ...m, phone: phones.get(m.id) || m.phone });
 }
 
@@ -355,12 +354,12 @@ export async function payDeposit(ref: string, method: string) {
   await s.put("orders", order.id, { ...order, depositPaidAt: paidAt, depositMethod: method });
   const allocs = (await s.list<AllocationRow>("allocations")).filter((a) => a.orderId === order.id && a.status !== "declined");
   for (const a of allocs) {
-    await sendWhatsApp(a.phone,
+    await send(a.phone,
       `هدايا ليوا – ${order.ref}: وصل عربون العميل. يمكنكم البدء بتجهيز ${a.status === "pending" ? "حصتكم" : a.boxes + " علبة"}.\n` +
       `Hadaya Liwa – ${order.ref}: the buyer's deposit is in. You can start preparing ${a.status === "pending" ? "your share" : a.boxes + " boxes"}.`);
   }
   if (order.channel === "whatsapp" && order.conversationId.startsWith("wa:")) {
-    await sendWhatsApp(order.conversationId.slice(3),
+    await send(order.conversationId.slice(3),
       `Deposit received for ${order.ref}: AED ${order.pricing.depositAed.toLocaleString("en", { minimumFractionDigits: 2 })}. Receipt ${receiptNo(order)}. Thank you!\n` +
       `وصل العربون لطلب ${order.ref}. شكراً لكم!`);
   }
@@ -379,4 +378,69 @@ export async function checkoutView(ref: string) {
     tierEn: t.nameEn, tierAr: t.nameAr, contentsEn: t.contentsEn, pricing: order.pricing,
     depositPaidAt: order.depositPaidAt ?? null, receipt: order.depositPaidAt ? receiptNo(order) : null,
   };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Members on WhatsApp: anyone whose number is on a member (members.phone) is a family producer.
+
+const ACCEPT = new Set(["1", "accept", "accepted", "yes", "y", "ok", "okay", "نعم", "قبول", "اقبل", "أقبل", "موافق", "موافقة", "تمام"]);
+const DECLINE = new Set(["2", "decline", "declined", "no", "n", "reject", "لا", "رفض", "ارفض", "أرفض", "اعتذر", "أعتذر"]);
+const BALANCE = new Set(["my balance", "balance", "earnings", "my earnings", "رصيدي", "رصيد", "الرصيد", "ارباحي", "أرباحي"]);
+
+const clean = (t: string) => toWesternDigits(t).trim().toLowerCase().replace(/[.!?،,؟]+$/g, "").replace(/\s+/g, " ");
+
+/** The member whose WhatsApp number this is, if any. */
+export async function memberByPhone(phone: string): Promise<Member | null> {
+  const p = normalizePhone(phone);
+  if (!p) return null;
+  return (await getMembers()).find((m) => m.phone && normalizePhone(m.phone) === p) ?? null;
+}
+
+const money = (n: number) => n.toLocaleString("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** "my balance" / "رصيدي": the member's earnings line. */
+export async function memberBalance(m: Member): Promise<string> {
+  const mine = (await store().list<AllocationRow>("allocations")).filter((a) => a.memberId === m.id);
+  const accepted = mine.filter((a) => a.status === "accepted");
+  const pending = mine.filter((a) => a.status === "pending");
+  const acceptedAed = accepted.reduce((t, a) => t + a.shareAed, 0);
+  const boxes = accepted.reduce((t, a) => t + a.boxes, 0);
+  const refs = [...new Set(accepted.map((a) => a.orderRef))].join(", ");
+  const pend = pending.length ? `\n${pending.length} share(s) waiting for your reply (${pending.map((a) => a.orderRef).join(", ")}). / ${pending.length} حصة بانتظار ردك.` : "";
+  return (
+    `${m.nameAr}: أرباح الموسم ${money(m.seasonEarningsAed)} درهم. الطلبات المقبولة: ${boxes} علبة بقيمة ${money(acceptedAed)} درهم.\n` +
+    `${m.nameEn}: earned AED ${money(m.seasonEarningsAed)} this season. Accepted orders: ${boxes} boxes, AED ${money(acceptedAed)}${refs ? ` (${refs})` : ""}.` +
+    pend
+  );
+}
+
+const MEMBER_HELP =
+  "هدايا ليوا: رد بـ 1 لقبول حصتك، 2 للاعتذار، أو أرسل عدد العلب. لمعرفة أرباحك أرسل: رصيدي\n" +
+  "Hadaya Liwa: reply 1 to accept your share, 2 to decline, or a number of boxes. For your earnings send: my balance";
+
+/**
+ * A WhatsApp message from a member's number. Returns the reply, or null if the number is not a member's
+ * (then the message goes to Hadi like any buyer's).
+ */
+export async function handleMemberMessage(phone: string, text: string, orderRef?: string): Promise<string | null> {
+  const m = await memberByPhone(phone);
+  if (!m) return null;
+  const t = clean(text);
+  if (BALANCE.has(t)) return memberBalance(m);
+  const code = ACCEPT.has(t) ? "1" : DECLINE.has(t) ? "2" : t;
+  if (code === "1" || code === "2") {
+    // With no share waiting, 1 and 2 mean yes/no, not "1 box": ask for a number instead.
+    const s = store();
+    const p = normalizePhone(phone);
+    const pending = (await s.list<AllocationRow>("allocations")).some((a) => normalizePhone(a.phone) === p && a.status === "pending" && (!orderRef || a.orderRef === orderRef));
+    if (!pending) {
+      const open = (await s.list<Order>("orders")).find((o) => (o.openBoxes ?? 0) > 0 && (!orderRef || o.ref === orderRef));
+      if (open && code === "1") return `ما زالت ${open.openBoxes} علبة متاحة في طلب ${open.ref}. أرسل عدد العلب التي تستطيع تجهيزها، مثلاً 20.\n${open.openBoxes} boxes on ${open.ref} still need a maker. Send how many you can make, e.g. 20.`;
+      if (open) return `حسناً، شكراً.\nOK, thanks. No boxes added for ${open.ref}.`;
+    }
+  }
+  const reply = await handleProducerReply(phone, code, orderRef);
+  if (reply) return reply;
+  if (code === "1" || code === "2") return "لا توجد حصة بانتظار ردك حالياً. أرسل: رصيدي لمعرفة أرباحك.\nNo share is waiting for your reply right now. Send \"my balance\" for your earnings.";
+  return MEMBER_HELP;
 }

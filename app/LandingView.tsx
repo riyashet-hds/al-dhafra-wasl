@@ -1,3 +1,4 @@
+import { WhatsAppJoinSection } from "./WhatsAppJoin";
 import Link from "next/link";
 import Hadi from "./Hadi";
 import LiwaScene from "./LiwaScene";
@@ -162,6 +163,8 @@ export default function LandingView({ lang }: { lang: Lang }) {
           </Reveal>
         </div>
       </section>
+
+      <WhatsAppJoinSection lang={lang} />
 
       <section className="lx-section" id="boxes">
         <Reveal className="lx-head center"><span className="tag">{t.boxTag}</span><h2 className="display-sm"><span className="fade">{t.boxA}</span>{t.boxB}</h2></Reveal>

@@ -8,14 +8,16 @@ Tatweer Hackathon Edition 2 · Track 2: Community
 
 | Open this | What you see |
 | --- | --- |
+| [**Demo video (1:20)**](docs/hadaya-liwa-demo.mp4) | A recorded walkthrough of the live site and a full order, from first message to paid deposit. |
 | [**1-minute demo**](https://hadaya-liwa.vercel.app/demo) | Press **Auto-play**: a full order from first message to paid deposit, with the families' phones and the dashboard side by side. Best place to start. |
 | [Home](https://hadaya-liwa.vercel.app) · [عربي](https://hadaya-liwa.vercel.app/ar) | What we do, how it works, the gift boxes, why companies gift with us |
 | [Order on WhatsApp with Hadi](https://hadaya-liwa.vercel.app/chat) | Chat with Hadi, our assistant, as a company buyer (English or Arabic) |
 | [The families](https://hadaya-liwa.vercel.app/families) | The four example producer families and what they make |
 | [Heritage](https://hadaya-liwa.vercel.app/heritage) | Al Dhafra's land, history, crafts and festivals, and the Amul model we follow |
-| [Family phones](https://hadaya-liwa.vercel.app/phones) | What producers receive on WhatsApp (simulated) and how they reply |
+| [Family phones](https://hadaya-liwa.vercel.app/phones) | Each family's WhatsApp thread: simulated for demo numbers, live for real ones |
 | [Admin](https://hadaya-liwa.vercel.app/admin) | Live orders, shares and deposits (password protected) |
 | [Tester log](https://hadaya-liwa.vercel.app/test-log) | Feedback form for testers |
+| [**Validation: who we spoke to**](docs/validation.md) | The producers, buyers and advisors we pitched, what they said, and our next steps |
 
 > **Payments, VAT and deposits are simulated.** Prices, discounts, VAT and the 30% deposit are calculated for real, but the checkout page collects no card details and no money moves. The four families and their photos are illustrative (AI-generated images).
 
@@ -85,7 +87,7 @@ Hadaya Liwa applies the same idea. One family with a palm grove or a loom can't 
 | Built and working | Simulated in this pilot |
 | --- | --- |
 | Hadi, the ordering assistant (Google Gemini, with a scripted fallback), English and Arabic, one question at a time, never invents prices | **Payments, VAT invoices and deposits**: the checkout page pretends to take the deposit; no money moves |
-| Pricing, discounts, VAT, deposit and delivery-date rules (`lib/rules.ts`, unit-tested) | **WhatsApp for families**: shown on on-screen phones at `/phones` (the Twilio WhatsApp webhook is built and tested, used when keys are set) |
+| Pricing, discounts, VAT, deposit and delivery-date rules (`lib/rules.ts`, unit-tested) | **WhatsApp for the demo families**: their numbers are dummies, so their messages show on `/phones`. Put a real number on a family in `/admin` and it gets real WhatsApp |
 | Sharing an order between families in proportion to their stock | **Families and stock**: 4 sample producers with sample stock and earnings |
 | Family replies: `1` accept, `2` decline, or a number of boxes they can make; unfilled boxes are offered to the other families | **Delivery and logistics**: not handled |
 | Live admin dashboard (polls every 5 s), tester log, guided demo | |
@@ -113,7 +115,9 @@ Worked example (tested in `tests/rules.test.ts`): 250 Signature boxes → AED 22
 3. **Organiser:** open `/admin` (password from `ADMIN_PASSWORD`) and watch the order, shares and deposit update.
 4. Both fill in `/test-log`.
 
-**On real WhatsApp (Twilio sandbox):** save +1 415 523 8886, send the sandbox join phrase, then say hello to Hadi. Families must join too and have their number saved in `/admin`.
+**On real WhatsApp (Twilio sandbox):** the home page and `/chat` show the number, the join code and a QR code. Join once, then:
+- **As a buyer** (any number not on a family): talk to Hadi exactly as in the web chat, same tools and rules.
+- **As a family** (your number saved on a member in `/admin`): you get your share when an order is confirmed, e.g. "Order HL-0007: 107 x 500 g Khalas dates, you earn AED 9,148.50. Reply 1 to accept, 2 to decline". Reply `1` / `accept` / `نعم` or `2` / `decline` / `لا`, or a number of boxes. `/admin` and `/phones` update within 5 seconds. Send `my balance` or `رصيدي` for your earnings.
 
 ---
 
@@ -134,12 +138,21 @@ With no keys the app runs on dummy data with the scripted assistant and keeps da
 | `ADMIN_PASSWORD` | Protects `/admin` |
 | `DATABASE_URL` | Postgres (Neon) store; needed on Vercel so every instance sees the same orders |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Alternative store ([`supabase/schema.sql`](supabase/schema.sql)) |
-| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_WHATSAPP_FROM` | Real WhatsApp via the Twilio sandbox; webhook at `/api/whatsapp` (signature checked, duplicates ignored) |
+| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_WHATSAPP_FROM` | Real WhatsApp via the Twilio sandbox; webhook at `/api/whatsapp` (signature checked, duplicate MessageSid ignored) |
 | `PUBLIC_BASE_URL` | Production URL, used for payment links and webhook signatures |
-| `NEXT_PUBLIC_SANDBOX_JOIN`, `NEXT_PUBLIC_SANDBOX_NUMBER` | Sandbox details shown to testers |
+| `TWILIO_SANDBOX_JOIN_CODE` | The sandbox join code (e.g. `join silver-lamp`), shown with a QR code on the home page and `/chat` |
 | `MEMBER_PHONE_1` … `MEMBER_PHONE_4` | WhatsApp numbers of the four families |
 
 **Deploy:** import the repo into Vercel, add Neon from Storage (sets `DATABASE_URL`), set the variables above, deploy. For WhatsApp, point the Twilio sandbox's "When a message comes in" to `https://<your-app>/api/whatsapp` (POST).
+
+## WhatsApp (Twilio sandbox)
+
+1. In Twilio: Console → Messaging → Try it out → **Send a WhatsApp message**. Note the sandbox number and your join code.
+2. In the same page's **Sandbox settings**, set **When a message comes in** to `https://hadaya-liwa.vercel.app/api/whatsapp`, method POST.
+3. In Vercel → Settings → Environment Variables, set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_WHATSAPP_FROM` (`whatsapp:+14155238886`) and `TWILIO_SANDBOX_JOIN_CODE`, then redeploy.
+4. Each tester sends the join code to the sandbox number from their phone. To test as a family, save that tester's number on a member in `/admin`.
+
+How it works: `lib/messaging.ts` is the only code that talks to Twilio (`send`, `receive`). Every message, WhatsApp and web chat, is logged: one `conversations` document per conversation (channel, phone, buyer or member, message count) and one `messages` document per message (direction, body, provider id). The sandbox only delivers to numbers that joined in the last 72 hours, and only lets you start a conversation within 24 hours of the person's last message.
 
 ## Code map
 
@@ -147,7 +160,9 @@ With no keys the app runs on dummy data with the scripted assistant and keeps da
 lib/rules.ts            Pricing, delivery-date and sharing rules (pure, unit-tested)
 lib/agent.ts            Hadi on Gemini: create_quote and confirm_order tools, max 6 tool calls per turn
 lib/scripted-agent.ts   Hadi without AI (no key, and the guided demo)
-lib/orders.ts           Quotes, orders, shares, family replies and pledges, open boxes, deposit checkout
+lib/orders.ts           Quotes, orders, shares, family replies and pledges, balance, open boxes, deposit checkout
+lib/messaging.ts        Messaging adapter: send() and receive() (Twilio now, Meta Cloud API later) and the message log
+lib/api/whatsapp.ts     WhatsApp webhook: families to the producer flow, everyone else to Hadi
 lib/families.ts         The four example families
 lib/store.ts            Storage: Supabase, else Postgres, else Vercel Blob, else memory
 lib/api/*.ts            API handlers, served by app/api/[...route]/route.ts
@@ -157,7 +172,7 @@ app/families            The families
 app/chat                Order on WhatsApp with Hadi (web version)
 app/pay/[ref]           Simulated deposit checkout
 app/demo                Guided 1-minute walkthrough
-app/phones              Simulated family WhatsApp
+app/phones              Each family's WhatsApp thread (simulated for demo numbers)
 app/admin               Dashboard (password protected)
 app/test-log            Tester feedback form
 tests/                  Vitest tests

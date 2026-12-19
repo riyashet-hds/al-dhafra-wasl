@@ -14,6 +14,8 @@ export interface Store {
   list<T>(collection: string): Promise<T[]>;
   /** Delete every document in a collection. */
   clear(collection: string): Promise<void>;
+  /** The newest `limit` documents whose top-level `field` equals `value`, returned oldest first. */
+  findRecent<T>(collection: string, field: string, value: string, limit: number): Promise<T[]>;
 }
 
 class MemoryStore implements Store {
@@ -40,6 +42,10 @@ class MemoryStore implements Store {
   }
   async clear(c: string) {
     this.data.delete(c);
+  }
+  async findRecent<T>(c: string, field: string, value: string, limit: number) {
+    const hits = (await this.list<Record<string, unknown>>(c)).filter((d) => d[field] === value);
+    return hits.slice(-limit) as T[];
   }
 }
 
@@ -68,6 +74,12 @@ class SupabaseStore implements Store {
   async clear(c: string) {
     const { error } = await this.sb.from("docs").delete().eq("collection", c);
     if (error) throw error;
+  }
+  async findRecent<T>(c: string, field: string, value: string, limit: number) {
+    const { data, error } = await this.sb.from("docs").select("data").eq("collection", c).eq(`data->>${field}`, value)
+      .order("created_at", { ascending: false }).limit(limit);
+    if (error) throw error;
+    return (data ?? []).map((r) => r.data as T).reverse();
   }
 }
 
@@ -122,6 +134,10 @@ class BlobStore implements Store {
       cursor = page.hasMore ? page.cursor : undefined;
     } while (cursor);
   }
+  async findRecent<T>(c: string, field: string, value: string, limit: number) {
+    const hits = (await this.list<Record<string, unknown>>(c)).filter((d) => d[field] === value);
+    return hits.slice(-limit) as T[];
+  }
 }
 
 // Postgres (Neon over HTTP), used when DATABASE_URL is set. Creates its one table on first use.
@@ -160,6 +176,12 @@ class PostgresStore implements Store {
     await this.init();
     await this.sql`delete from docs where collection = ${c}`;
   }
+  async findRecent<T>(c: string, field: string, value: string, limit: number) {
+    await this.init();
+    const rows = (await this.sql`select data from docs where collection = ${c} and data->>${field} = ${value}
+      order by created_at desc, id desc limit ${limit}`) as { data: T }[];
+    return rows.map((r) => r.data).reverse();
+  }
 }
 
 // If the remote store fails (quota, outage), keep the app working from memory on this instance.
@@ -182,6 +204,7 @@ class FallbackStore implements Store {
   insertIfAbsent<T>(c: string, id: string, d: T) { return this.run((s) => s.insertIfAbsent(c, id, d)); }
   list<T>(c: string) { return this.run((s) => s.list<T>(c)); }
   clear(c: string) { return this.run((s) => s.clear(c)); }
+  findRecent<T>(c: string, f: string, v: string, n: number) { return this.run((s) => s.findRecent<T>(c, f, v, n)); }
 }
 
 const g = globalThis as unknown as { __hadayaStore?: Store };

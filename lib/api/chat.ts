@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { chat } from "@/lib/agent";
+import { logMessage } from "@/lib/messaging";
 
 
 export async function POST(req: NextRequest) {
@@ -9,7 +10,10 @@ export async function POST(req: NextRequest) {
   }
   try {
     // The guided demo uses the scripted assistant: same rules and prices, no AI tokens.
-    const reply = await chat(`${demo === true ? "demo" : "web"}:${sessionId}`, "web", message, { scripted: demo === true });
+    const conversationId = `${demo === true ? "demo" : "web"}:${sessionId}`;
+    await logMessage({ conversationId, channel: "web", direction: "in", body: message.trim().slice(0, 2000), role: "buyer" });
+    const reply = await chat(conversationId, "web", message, { scripted: demo === true });
+    await logMessage({ conversationId, channel: "web", direction: "out", body: reply, role: "buyer" });
     return NextResponse.json({ reply });
   } catch (e) {
     console.error("[chat]", e);

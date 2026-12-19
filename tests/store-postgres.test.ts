@@ -20,4 +20,11 @@ describe.skipIf(!process.env.DATABASE_URL)("postgres store", () => {
     await s.clear(c);
     expect(await s.list(c)).toEqual([]);
   });
+
+  it("finds the newest documents by field, oldest first", async () => {
+    setStoreForTests(undefined);
+    const s = store();
+    for (let i = 0; i < 5; i++) await s.put(c, `m${i}`, { conversationId: i % 2 ? "a" : "b", n: i });
+    expect((await s.findRecent<{ n: number }>(c, "conversationId", "b", 2)).map((d) => d.n)).toEqual([2, 4]);
+  });
 });

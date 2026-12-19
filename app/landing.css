@@ -326,3 +326,4 @@
 .her-bridge-photo { max-width: 1040px; margin: 0 auto 56px; }
 .her-bridge-photo img { width: 100%; aspect-ratio: 16 / 8; object-fit: cover; object-position: center 60%; border-radius: 28px; display: block; box-shadow: 0 30px 60px rgba(120,70,20,.14); }
 @media (max-width: 860px) { .her-bridge-photo img { aspect-ratio: 4 / 3; } }
+

@@ -1,4 +1,5 @@
 "use client";
+import { WhatsAppJoinPanel } from "../WhatsAppJoin";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Bubble, SendIcon, Typing } from "../WaParts";
@@ -83,6 +84,7 @@ export default function Home() {
       <div className="wa-body">
         <div className="wa-day">Today</div>
         <div className="wa-notice">🔒 Pilot: payments, VAT invoices and deposits are simulated. No money is collected.<br />تجربة: الدفع والفواتير والعربون محاكاة، ولا يُحصّل أي مبلغ.</div>
+        <WhatsAppJoinPanel />
         {msgs.map((m, i) => (
           <Bubble key={i} out={m.from === "me"} first={i === 0 || msgs[i - 1].from !== m.from} text={m.text} at={m.at} read />
         ))}

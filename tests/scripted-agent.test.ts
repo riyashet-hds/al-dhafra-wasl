@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { newMemoryStore, setStoreForTests, store } from "../lib/store";
 import { scriptedTurn, ScriptState, parseDate } from "../lib/scripted-agent";
 import { handleProducerReply, AllocationRow } from "../lib/orders";
-import { OutboxMessage } from "../lib/whatsapp";
+import { LoggedMessage } from "../lib/messaging";
 
 const TODAY = "2026-12-15";
 async function run(turns: string[], cid = "c1") {
@@ -35,9 +35,10 @@ describe("scripted demo assistant", () => {
     expect(out[5]).toMatch(/link to pay the deposit/);
     expect(out[6]).toMatch(/Order confirmed. Reference: HL-\d{4}/);
     expect(out[6]).toMatch(/\/pay\/HL-\d{4}/);
-    const outbox = await store().list<OutboxMessage>("outbox");
+    const outbox = (await store().list<LoggedMessage>("messages")).filter((m) => m.channel === "simulated" && m.direction === "out");
     expect(outbox.length).toBe(4);
-    expect(outbox[0].body).toContain("107");
+    expect(outbox[0].body).toContain("Order HL-");
+    expect(outbox[0].body).toContain("107 x 500 g Khalas dates, you earn AED 9,148.50");
     expect(await handleProducerReply("+971500000001", "1")).toContain("accepted");
     const a = (await store().list<AllocationRow>("allocations")).find((x) => x.memberId === "m1")!;
     expect(a.status).toBe("accepted");

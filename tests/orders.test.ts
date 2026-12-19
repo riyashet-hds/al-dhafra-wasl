@@ -101,7 +101,7 @@ describe("pledges and open demand", () => {
     expect(shares).toEqual({ m1: 80, m2: 101, m3: 69, m4: 19 });
     expect(o.shares.reduce((n, s) => n + (s.status === "accepted" ? s.boxes : 0), 0)).toBe(250);
     // Messages went out offering the open boxes.
-    const outbox = await store().list<{ body: string }>("outbox");
+    const outbox = await store().list<{ body: string }>("messages");
     expect(outbox.some((m) => m.body.includes("open demand"))).toBe(true);
   });
 
